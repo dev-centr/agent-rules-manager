@@ -15,7 +15,7 @@
 
 **Agent Rules Manager** (`agent-rules`) catalogs, guards, composes, and syncs layered agent instructions, skills junctions, and `AgentWorkspace` state across AI coding harnesses (`antigravity`, `cursor`, `claude`, `codex`, `opencode`).
 
-* **Headless D + `tgc` engine & CLI (`agent-rules`)** — single static binary built with LDC, `tgc` region memory, FreeCLI `prohelp` (`help.sdl`), local named-pipe/UDS IPC + HTTP/SSE on `127.0.0.1:17355`, `state.kdl` status snapshots, and an optional stdio MCP adapter (`agent-rules mcp`) for remote/shell-less environments.
+* **Headless D + `tgc` engine & CLI (`agent-rules`)** — single static binary built with LDC, `tgc` region memory, FreeCLI `prohelp` (`help.kdl`), local named-pipe/UDS IPC + HTTP/SSE on `127.0.0.1:17355`, `state.kdl` status snapshots, UTCP `/v1/utcp.json`, Stateless Streamable HTTP MCP `/v1/mcp`, and an optional stdio MCP adapter (`agent-rules mcp`) for remote/shell-less environments.
 * **Tauri v2 + SolidJS 2 desktop GUI (`AgentRulesManager`)** — thin client with built-in App Essentials Updates & Diagnostics, `@devcentr/theme-engine`, WebMCP (`document.modelContext`), and live SSE updates.
 * **Supply-chain injection guard** — inspects incoming commits and diffs in canonical/personal rules repos before pull (`exit 4` / modal review on findings).
 * **9-layer instruction explorer** — discovers organization, product, machine, profile, harness, and project layers.
@@ -55,7 +55,7 @@ agent-rules clean --older-than 7 -json
 agent-rules engine run
 ```
 
-See [help.sdl](help.sdl) or run `agent-rules help` for all commands and options.
+See [help.kdl](help.kdl) or run `agent-rules help` for all commands and options.
 
 ## License
 

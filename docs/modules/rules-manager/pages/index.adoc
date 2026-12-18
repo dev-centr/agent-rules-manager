@@ -10,7 +10,7 @@ https://github.com/dev-centr/agent-rules-manager
 
 == Components
 
-* **`agent-rules`** (`source/`, `client/`): Headless engine, FreeCLI CLI (`help.sdl`), named-pipe / Unix socket IPC, local HTTP + SSE server on `127.0.0.1:17355`, `state.kdl` publisher, and remote-only `agent-rules mcp` stdio server.
+* **`agent-rules`** (`source/`, `client/`): Headless engine, FreeCLI CLI (`help.kdl`), named-pipe / Unix socket IPC, local HTTP + SSE server on `127.0.0.1:17355`, `state.kdl` publisher, and remote-only `agent-rules mcp` stdio server.
 * **`AgentRulesManager`** (`desktop/`): Tauri v2 + SolidJS 2 + `solid-ui` desktop application with `@devcentr/theme-engine` theming, pre-pull supply-chain inspection modal, direct harness rule file viewer, 9-layer explorer, cross-harness skill matrix, `AgentWorkspace` hygiene controls, and 3-card App Essentials Updates & Diagnostics.
 * **Ibex & Package Managers** (`packaging/`): Windows NSIS installer with Start Menu launcher and `agent-rules` FreeCLI shim, WinGet manifest (`DevCentr.AgentRulesManager`), and Homebrew formula.
 
