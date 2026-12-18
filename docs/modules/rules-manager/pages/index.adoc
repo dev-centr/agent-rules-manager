@@ -1,25 +1,21 @@
-= Rules Manager
-:description: Compose and watch agent-rules with a D daemon and Electron tray UI.
+= Agent Rules Manager
+:description: Catalog, guard, compose, and sync layered agent rules, skills, and AgentWorkspace across AI coding harnesses.
 
-Compose and watch link:https://github.com/dev-centr/agent-rules[agent-rules]: marker-aware merge of global and machine sections, file watch, and a localhost tray UI.
+*Agent Rules Manager* (`agent-rules`) governs link:https://github.com/dev-centr/agent-rules[agent-rules] repositories, harness rule files, skill junctions, and `AgentWorkspace` scratch/session state from one headless D + `tgc` engine and a lightweight Tauri + SolidJS desktop UI.
+
+image::agent-rules-manager-architecture.svg["Agent Rules Manager architecture"]
 
 Repository::
-https://github.com/dev-centr/rules-manager
+https://github.com/dev-centr/agent-rules-manager
 
-Docs::
-https://docs.devcentr.org/tools/rules-manager/
+== Components
 
-== Stack
+* **`agent-rules`** (`source/`, `client/`): Headless engine, FreeCLI CLI (`help.sdl`), named-pipe / Unix socket IPC, local HTTP + SSE server on `127.0.0.1:17355`, `state.kdl` publisher, and remote-only `agent-rules mcp` stdio server.
+* **`AgentRulesManager`** (`desktop/`): Tauri v2 + SolidJS 2 + `solid-ui` desktop application with `@devcentr/theme-engine` theming, pre-pull supply-chain inspection modal, direct harness rule file viewer, 9-layer explorer, cross-harness skill matrix, `AgentWorkspace` hygiene controls, and 3-card App Essentials Updates & Diagnostics.
+* **Ibex & Package Managers** (`packaging/`): Windows NSIS installer with Start Menu launcher and `agent-rules` FreeCLI shim, WinGet manifest (`DevCentr.AgentRulesManager`), and Homebrew formula.
 
-* `daemon/` — **`rulesd`** (D): marker compose, file watch, localhost JSON IPC
-* `ui/` — Electron tray app (Windows / macOS / Linux GNOME·KDE·XFCE·COSMIC)
-* `packaging/` — start-at-login helpers (Run key / LaunchAgent / systemd --user)
+== Next steps
 
-== Get started
-
-xref:how-to-install.adoc[Install] — write config, compose once, run the daemon and tray.
-
-== Related
-
-* xref:tools:agent-rules:index.adoc[Agent Rules] — the rules content this manager composes
-* link:https://github.com/dev-centr/general-knowledge[Software Product Essentials] (general-knowledge)
+* xref:how-to-install.adoc[Install Agent Rules Manager]
+* xref:api-v1.adoc[HTTP & IPC API Reference]
+* xref:tools:agent-rules:index.adoc[Agent Rules] — the canonical rules and skills content

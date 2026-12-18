@@ -1,107 +1,51 @@
-= Install rules-manager
+= Install Agent Rules Manager
 :toc:
 
-Compose and watch agent-rules with the `rulesd` daemon and an Electron tray UI.
+== Windows (Ibex NSIS Installer / WinGet)
 
-== Prerequisites
-
-* D toolchain (`dub` + DMD or LDC) to build `rulesd`
-* Node.js + `pnpm` for the tray UI
-* A clone of link:https://github.com/dev-centr/agent-rules[agent-rules] (or your fork)
-
-== Configure
-
-Write a default config under `$CODE_ROOT`:
+Run the per-user installer published on link:https://github.com/dev-centr/agent-rules-manager/releases[GitHub Releases]:
 
 [source,powershell]
 ----
-cd daemon
-dub run -- --write-config --code-root C:\code
+AgentRulesManager-windows-x64-setup.exe /S
 ----
 
-Edit `$CODE_ROOT/rules-manager.config.json`:
-
-* `rules_repo_path` — absolute path to your agent-rules clone (prefer the real clone under `.forks/`; junctions are temporary)
-* `hostname_map` — map `COMPUTERNAME` / hostname to `laptop` or `desktop`
-* `composed_path` — usually `$CODE_ROOT/agent-rules.composed.md` (machine-local; never commit)
-
-JSON is the v1 config format; SDL/JSON5 is preferred later per Software Product Essentials.
-
-== Run the daemon
+Or once published in `microsoft/winget-pkgs`:
 
 [source,powershell]
 ----
-cd daemon
-dub run -- --compose          # one-shot
-dub run -- --serve            # watch + IPC on 127.0.0.1:17355 (default)
+winget install DevCentr.AgentRulesManager
 ----
 
-IPC:
+This installs `AgentRulesManager.exe` into `%LOCALAPPDATA%\Programs\AgentRulesManager`, adds a Start Menu shortcut, and registers the `agent-rules` FreeCLI shim.
 
-* `GET /health`
-* `GET /status`
-* `GET /debug`
-* `POST /compose`
+== Homebrew (macOS & Linux)
 
-== Tray UI
+[source,bash]
+----
+brew install dev-centr/tap/agent-rules-manager
+agent-rules version
+----
+
+== Build from Source
+
+Prerequisites: LDC (`ldc2`), `dub`, Node >= 22.12, `pnpm` 11, Rust toolchain, and `ibex`.
 
 [source,powershell]
 ----
-cd ui
-pnpm install
-pnpm start
+dub test --compiler=ldc2
+dub build --build=release --compiler=ldc2
+
+# Stage engine + Tauri desktop app and package the Windows installer
+./scripts/build-installer.ps1 -Plugin nsis
 ----
 
-The app lives in the system tray / menu bar. Open *Settings* or *Compose now* from the tray menu. The UI talks only to `rulesd` over localhost JSON; it does not write rules files itself.
+== Start the Engine
 
-=== Desktop environments (Linux)
+[source,powershell]
+----
+agent-rules engine run        # starts HTTP :17355, SSE, named pipe IPC, and state.kdl
+agent-rules status -json      # inspect repos, harnesses, skills, layers, workspace
+----
 
-|===
-| DE | Expectation
-
-| GNOME
-| StatusNotifier / AppIndicator. If the shell hides legacy trays, install a tray extension (for example AppIndicator support).
-
-| KDE Plasma
-| StatusNotifier in the system tray panel.
-
-| XFCE
-| Panel notification area applet.
-
-| COSMIC
-| StatusNotifier / panel applet equivalent.
-|===
-
-Windows uses the notification area; macOS uses a menu bar extra (dock icon is hidden).
-
-== Start at login
-
-=== Windows
-
-* Daemon: Task Scheduler or a Run key pointing at `rulesd.exe --serve --config …`
-* Tray: Electron login item (`app.setLoginItemSettings`) or Startup folder shortcut to `pnpm start` / packaged exe
-
-Packaging helpers live under `packaging/windows/`.
-
-=== macOS
-
-* Daemon: LaunchAgent plist under `~/Library/LaunchAgents/` (see `packaging/macos/`)
-* Tray: Login Items for the packaged app
-
-=== Linux
-
-* Daemon: `systemd --user` unit (`packaging/linux/rulesd.service`) or XDG autostart for a wrapper script
-* Tray: XDG autostart desktop entry for the Electron app
-
-== Junctions (temporary)
-
-A directory junction into a rules clone is only a path convenience while migrating. Normal operation sets `rules_repo_path` in rules-manager config. Agents and docs should point at manager-managed paths; do not require junctions after rules-manager is installed.
-
-== Profiles
-
-In the agent-rules repo:
-
-* `profiles/laptop.md` / `profiles/desktop.md` — constants
-* `profiles/*.overlay.md` — machine-only bullets (composed into the machine marker section)
-
-Hostname → profile mapping lives in **rules-manager** config, not in the fork.
+The desktop application also spawns `agent-rules engine run` automatically on launch if no engine is currently listening.

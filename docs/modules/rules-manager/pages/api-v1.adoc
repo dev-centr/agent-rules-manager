@@ -1,0 +1,54 @@
+= HTTP, SSE & IPC API (v1)
+:toc:
+
+The headless engine listens on `http://127.0.0.1:17355` (override with `AGENT_RULES_HTTP_PORT`) and a per-user named pipe (`\\.\pipe\agent-rules-v1-<user>`) or Unix domain socket.
+
+All `/v1/*` HTTP requests require the `X-Agent-Rules-Client` header; requests from browsers without that header are rejected with HTTP `403`.
+
+== Endpoints
+
+|===
+| Method & Path | Purpose
+
+| `GET /health`
+| Unauthenticated liveness check (`ok`, `version`, `seq`).
+
+| `GET /v1/engine`
+| Engine metadata (`pid`, `pipe`, `httpPort`, `tgcRegion`, `watchStatus`, `exePath`).
+
+| `GET /v1/status`
+| Full JSON snapshot (`config`, `repos`, `harnesses`, `skills`, `matrix`, `layers`, `workspace`, `prereqs`). Optional `?fetch=true` and `?repo=<path>`.
+
+| `GET /v1/events`
+| Server-Sent Events stream (`since` query / `Last-Event-ID`).
+
+| `POST /v1/repos/fetch`
+| Run `git fetch` across tracked agent-rules repos (or single `{ "repo": "..." }`).
+
+| `POST /v1/repos/guard`
+| Run supply-chain injection guard against `{ "repo": "..." }` before pulling.
+
+| `POST /v1/repos/pull`
+| Guarded `git pull --ff-only` (refuses with `blocked: true` unless clean or `allowOverride: true`).
+
+| `POST /v1/repos/push`
+| Push ahead commits for `{ "repo": "..." }`.
+
+| `POST /v1/harnesses/sync`
+| Create/repair skill junctions and update `harness.md` sync stamps.
+
+| `GET /v1/layers`
+| Inspect 9 instruction layers (0-8) for optional `?repo=<path>`.
+
+| `POST /v1/workspace/clean`
+| Prune aged items in `AgentWorkspace/temp/scratch/` (`olderThanDays`, `dryRun`).
+
+| `POST /v1/compose`
+| Re-run marker compose into `agent-rules.composed.md`.
+
+| `POST /v1/config`
+| Update runtime config (`autoPush`, `syncIntervalSec`, `remoteFetchIntervalSec`).
+
+| `POST /v1/engine/shutdown`
+| Graceful shutdown of the running engine.
+|===

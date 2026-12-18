@@ -1,3 +1,4 @@
 .Rules Manager
 * xref:index.adoc[Overview]
 * xref:how-to-install.adoc[Install]
+* xref:api-v1.adoc[HTTP & IPC API]

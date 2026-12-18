@@ -1,115 +1,62 @@
 <a id="readme-top"></a>
 <div align="center">
-  <a href="https://github.com/dev-centr/rules-manager/graphs/contributors"><img src="https://img.shields.io/github/contributors/dev-centr/rules-manager.svg?style=for-the-badge" alt="Contributors"></a>
-  <a href="https://github.com/dev-centr/rules-manager/network/members"><img src="https://img.shields.io/github/forks/dev-centr/rules-manager.svg?style=for-the-badge" alt="Forks"></a>
-  <a href="https://github.com/dev-centr/rules-manager/stargazers"><img src="https://img.shields.io/github/stars/dev-centr/rules-manager.svg?style=for-the-badge" alt="Stargazers"></a>
-  <a href="https://github.com/dev-centr/rules-manager/issues"><img src="https://img.shields.io/github/issues/dev-centr/rules-manager.svg?style=for-the-badge" alt="Issues"></a>
-  <a href="https://github.com/dev-centr/rules-manager/blob/main/LICENSE"><img src="https://img.shields.io/github/license/dev-centr/rules-manager.svg?style=for-the-badge" alt="License"></a>
-
-  <h3 align="center">Rules Manager</h3>
+  <img src="assets/icons/agent-rules-manager-mark.svg" alt="Agent Rules Manager" width="72" height="72" />
+  <h3 align="center">Agent Rules Manager</h3>
   <p align="center">
-    Compose and watch agent-rules: D rulesd daemon + Electron tray UI.
+    Headless engine, CLI, and desktop manager for layered agent rules, skills, and <code>AgentWorkspace</code> across AI harnesses.
     <br />
-    <a href="https://github.com/dev-centr/rules-manager/issues">Report Bug</a>
+    <a href="https://docs.devcentr.org/tools/agent-rules-manager/">Documentation</a>
     &middot;
-    <a href="https://github.com/dev-centr/rules-manager/issues">Request Feature</a>
+    <a href="https://github.com/dev-centr/agent-rules-manager/issues">Issues</a>
   </p>
 </div>
 
-<details>
-  <summary>Table of Contents</summary>
-  <ol>
-    <li><a href="#about-the-project">About The Project</a></li>
-    <li><a href="#installation">Installation</a></li>
-    <li><a href="#usage">Usage</a></li>
-    <li><a href="#contributing">Contributing</a></li>
-    <li><a href="#license">License</a></li>
-    <li><a href="#contact">Contact</a></li>
-  </ol>
-</details>
+## Overview
 
-## About The Project
+**Agent Rules Manager** (`agent-rules`) catalogs, guards, composes, and syncs layered agent instructions, skills junctions, and `AgentWorkspace` state across AI coding harnesses (`antigravity`, `cursor`, `claude`, `codex`, `opencode`).
 
-Compose and watch [agent-rules](https://github.com/dev-centr/agent-rules).
-
-**Stack**
-
-- `daemon/` — **`rulesd`** (D): marker compose, file watch, localhost JSON IPC
-- `ui/` — Electron tray app (Windows / macOS / Linux GNOME·KDE·XFCE·COSMIC)
-- `packaging/` — start-at-login helpers (Run key / LaunchAgent / systemd --user)
-- `docs/` — install + DE tray notes (AsciiDoc)
-
-Junctions/hardlinks to agent-rules are a **temporary path hack**. Prefer configuring `rules_repo_path` in `$CODE_ROOT/rules-manager.config.json` (see `config/rules-manager.example.json`).
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+* **Headless D + `tgc` engine & CLI (`agent-rules`)** — single static binary built with LDC, `tgc` region memory, FreeCLI `prohelp` (`help.sdl`), local named-pipe/UDS IPC + HTTP/SSE on `127.0.0.1:17355`, `state.kdl` status snapshots, and an optional stdio MCP adapter (`agent-rules mcp`) for remote/shell-less environments.
+* **Tauri v2 + SolidJS 2 desktop GUI (`AgentRulesManager`)** — thin client with built-in App Essentials Updates & Diagnostics, `@devcentr/theme-engine`, WebMCP (`document.modelContext`), and live SSE updates.
+* **Supply-chain injection guard** — inspects incoming commits and diffs in canonical/personal rules repos before pull (`exit 4` / modal review on findings).
+* **9-layer instruction explorer** — discovers organization, product, machine, profile, harness, and project layers.
+* **Ibex installer & shims** — installs `AgentRulesManager.exe` (Start Menu) alongside the `agent-rules` FreeCLI shim (`~/.local/bin`).
 
 ## Installation
 
+### Windows (Ibex / WinGet)
+
+Download `AgentRulesManager-windows-x64-setup.exe` from the latest GitHub Release or install via WinGet once published:
+
 ```powershell
-# 1) Write default config (points at local agent-rules under CODE_ROOT if present)
-cd daemon
-dub run -- --write-config --code-root C:\code
-
-# 2) One-shot compose
-dub run -- --compose
-
-# 3) Daemon (watch + IPC :17355)
-dub run -- --serve
-
-# 4) Tray UI (another terminal)
-cd ..\ui
-pnpm install
-# If electron.exe is missing (ignored build scripts), run:
-#   pnpm exec node node_modules/electron/install.js
-pnpm start
+winget install DevCentr.AgentRulesManager
 ```
 
-CLI: `--version`, `--debug-dump`, `--config`, `--code-root`.
+### Build from source
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+Requires LDC (`ldc2`), `dub`, `node` >= 22.12, `pnpm` 11, Rust/Cargo, and `ibex` (for installers):
 
-## Usage
+```powershell
+dub test --compiler=ldc2
+dub build --build=release --compiler=ldc2
 
-### Markers
-
-Composed file `$CODE_ROOT/agent-rules.composed.md`:
-
-```markdown
-<!-- rules:global:begin -->
-…RULES.md with profile constants filled…
-<!-- rules:global:end -->
-
-<!-- rules:machine:begin -->
-…profiles/<id>.overlay.md…
-<!-- rules:machine:end -->
+# Optional: build Windows NSIS installer into dist/
+./scripts/build-installer.ps1 -Plugin nsis
 ```
 
-Edits inside markers patch back to `RULES.md` (global) or `profiles/<id>.overlay.md` (machine). Unmarked body fails loud.
+## CLI Quick Reference
 
-### Product essentials
+```powershell
+agent-rules status -json
+agent-rules repos guard -repo dev-centr/agent-rules -json
+agent-rules repos pull -repo dev-centr/agent-rules -json
+agent-rules sync --all -json
+agent-rules layers inspect -repo <CODE_ROOT>/github.com/dev-centr/rundock -json
+agent-rules clean --older-than 7 -json
+agent-rules engine run
+```
 
-See `docs/app-essentials-checklist.md` and [Software Product Essentials](https://github.com/dev-centr/general-knowledge). Install docs: `docs/modules/ROOT/pages/how-to-install.adoc`.
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-## Changelog
-
-See [CHANGELOG.adoc](CHANGELOG.adoc).
+See [help.sdl](help.sdl) or run `agent-rules help` for all commands and options.
 
 ## License
 
-Distributed under the MIT License. See `LICENSE`.
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-## Contact
-
-DevCentr.org — support@devcentr.org
-
-Project Link: [https://github.com/dev-centr/rules-manager](https://github.com/dev-centr/rules-manager)
-
-Docs: [https://docs.devcentr.org/rules-manager/](https://docs.devcentr.org/rules-manager/)
-
-Site: [https://devcentr.org](https://devcentr.org)
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+MIT — see [LICENSE](LICENSE).
