@@ -5,7 +5,7 @@ import std.algorithm.searching : canFind, endsWith, startsWith;
 import std.array : appender, join, replace, split;
 import std.file : copy, dirEntries, exists, isDir, isFile, isSymlink, mkdirRecurse, readText, remove, rmdir, rmdirRecurse, SpanMode, write;
 import std.json;
-import std.path : absolutePath, baseName, buildNormalizedPath, buildPath, dirName, pathSplitter, relativePath;
+import std.path : absolutePath, baseName, buildNormalizedPath, buildPath, dirName, driveName, isAbsolute, pathSplitter, relativePath;
 import std.process : environment;
 import std.string : indexOf, splitLines, strip, toLower;
 
@@ -65,8 +65,11 @@ MountResult mountWorkspace(
 		return res;
 	}
 
-	// Determine target directories
-	auto canonicalDir = buildNormalizedPath(cfg.rulesRepoPath);
+	// Determine target directories (preferring canonical dev-centr/agent-rules even if legacy config pointed at personal repo)
+	auto codeCanonical = cfg.codeRoot.length ? buildNormalizedPath(buildPath(cfg.codeRoot, "github.com", "dev-centr", "agent-rules")) : "";
+	auto canonicalDir = (codeCanonical.length && exists(codeCanonical) && isDir(codeCanonical))
+		? codeCanonical
+		: buildNormalizedPath(cfg.rulesRepoPath);
 	auto personalDir = findPersonalRepoPath(cfg.codeRoot, canonicalDir);
 	auto skillsDir = buildNormalizedPath(buildPath(canonicalDir, "skills"));
 	string orgName = orgOverride.strip;
@@ -380,8 +383,15 @@ private bool pathEquals(string a, string b)
 
 private bool isSubPath(string child, string parent)
 {
-	auto rel = relativePath(buildNormalizedPath(child), buildNormalizedPath(parent));
-	return rel.length > 0 && rel != "." && !rel.startsWith("..");
+	auto nc = buildNormalizedPath(absolutePath(child));
+	auto np = buildNormalizedPath(absolutePath(parent));
+	version (Windows)
+	{
+		if (driveName(nc).toLower != driveName(np).toLower)
+			return false;
+	}
+	auto rel = relativePath(nc, np);
+	return rel.length > 0 && rel != "." && !rel.startsWith("..") && !isAbsolute(rel);
 }
 
 private void writeMountManifest(const MountResult res)

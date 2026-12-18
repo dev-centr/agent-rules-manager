@@ -30,9 +30,10 @@ struct RuleLayer
 RuleLayer[] resolveRuleLayers(string codeRoot, string repoPath = "", string canonicalRulesPath = "")
 {
 	auto place = locateRepo(codeRoot, repoPath);
-	string rulesRoot = canonicalRulesPath.length
-		? canonicalRulesPath
-		: buildPath(codeRoot, "github.com", "dev-centr", "agent-rules");
+	auto codeCanonical = codeRoot.length ? buildPath(codeRoot, "github.com", "dev-centr", "agent-rules") : "";
+	string rulesRoot = (codeCanonical.length && exists(codeCanonical))
+		? codeCanonical
+		: (canonicalRulesPath.length ? canonicalRulesPath : codeCanonical);
 	string portable = buildPath(rulesRoot, "user.md");
 	if (!exists(portable))
 	{

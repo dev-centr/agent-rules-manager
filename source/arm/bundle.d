@@ -22,7 +22,9 @@ import arm.skills : findPersonalRepoPath, loadSkillCatalog;
 /// Aggregate all effective layered rules, provenance metadata, and optional active skill summaries.
 JSONValue buildRuleBundle(const RulesConfig cfg, string workspace = "", string orgOverride = "", bool includeSkills = false)
 {
-	auto layers = resolveRuleLayers(cfg.codeRoot, workspace, cfg.rulesRepoPath);
+	auto codeCanon = cfg.codeRoot.length ? buildPath(cfg.codeRoot, "github.com", "dev-centr", "agent-rules") : "";
+	auto canonRoot = (codeCanon.length && exists(codeCanon)) ? codeCanon : cfg.rulesRepoPath;
+	auto layers = resolveRuleLayers(cfg.codeRoot, workspace, canonRoot);
 	auto discovered = discoverRulesRepos(cfg);
 
 	JSONValue[] repoProvs;
@@ -92,7 +94,7 @@ JSONValue buildRuleBundle(const RulesConfig cfg, string workspace = "", string o
 	{
 		size_t totalBytes = 0;
 		enum maxTotal = 768 * 1024;
-		foreach (s; loadSkillCatalog(cfg.codeRoot, cfg.rulesRepoPath))
+		foreach (s; loadSkillCatalog(cfg.codeRoot, canonRoot))
 		{
 			if (s.catalogStatus == "deprecated" || !s.hasSkillMd)
 				continue;
@@ -156,11 +158,17 @@ JSONValue readLogicalRef(const RulesConfig cfg, string logicalRef, string worksp
 		return readBoundFile(r, dirName(cfg.harnessMdPath), baseNameOrDefault(cfg.harnessMdPath, "harness.md"));
 
 	if (r.startsWith("canonical/"))
-		return readBoundFile(r, cfg.rulesRepoPath, r[10 .. $]);
+	{
+		auto codeCanon = cfg.codeRoot.length ? buildPath(cfg.codeRoot, "github.com", "dev-centr", "agent-rules") : "";
+		auto canonRoot = (codeCanon.length && exists(codeCanon)) ? codeCanon : cfg.rulesRepoPath;
+		return readBoundFile(r, canonRoot, r[10 .. $]);
+	}
 
 	if (r.startsWith("personal/"))
 	{
-		auto pDir = findPersonalRepoPath(cfg.codeRoot, cfg.rulesRepoPath);
+		auto codeCanon = cfg.codeRoot.length ? buildPath(cfg.codeRoot, "github.com", "dev-centr", "agent-rules") : "";
+		auto canonRoot = (codeCanon.length && exists(codeCanon)) ? codeCanon : cfg.rulesRepoPath;
+		auto pDir = findPersonalRepoPath(cfg.codeRoot, canonRoot);
 		if (!pDir.length)
 			return JSONValue(["ok": JSONValue(false), "ref": JSONValue(r), "error": JSONValue("No personal agent-rules repo found.")]);
 		return readBoundFile(r, pDir, r[9 .. $]);
@@ -180,8 +188,10 @@ JSONValue readLogicalRef(const RulesConfig cfg, string logicalRef, string worksp
 
 	if (r.startsWith("skill:"))
 	{
+		auto codeCanon = cfg.codeRoot.length ? buildPath(cfg.codeRoot, "github.com", "dev-centr", "agent-rules") : "";
+		auto canonRoot = (codeCanon.length && exists(codeCanon)) ? codeCanon : cfg.rulesRepoPath;
 		auto name = r[6 .. $].strip;
-		foreach (s; loadSkillCatalog(cfg.codeRoot, cfg.rulesRepoPath))
+		foreach (s; loadSkillCatalog(cfg.codeRoot, canonRoot))
 		{
 			if (s.name.toLower == name.toLower && s.hasSkillMd)
 				return readBoundFile(r, s.sourceDir, "SKILL.md");

@@ -171,9 +171,12 @@ HarnessRulesInspect inspectHarnessRules(const RulesConfig cfg, string harnessId)
 string buildManagedBlock(const RulesConfig cfg)
 {
 	auto bootstrapPath = buildPath(cfg.codeRoot, "AGENT-BOOTSTRAP.md");
-	auto canonicalUser = buildPath(cfg.rulesRepoPath, "user.md");
-	auto canonicalInstall = buildPath(cfg.rulesRepoPath, "INSTALL-AGENT.md");
-	auto personalUser = buildPath(cfg.codeRoot, "github.com", environment.get("GITHUB_USER", "AMDphreak"), "agent-rules", "user.md");
+	auto codeCanon = cfg.codeRoot.length ? buildPath(cfg.codeRoot, "github.com", "dev-centr", "agent-rules") : "";
+	auto canonRepo = (codeCanon.length && exists(codeCanon)) ? codeCanon : cfg.rulesRepoPath;
+	auto canonicalUser = buildPath(canonRepo, "user.md");
+	auto canonicalInstall = buildPath(canonRepo, "INSTALL-AGENT.md");
+	auto personalDir = buildPath(cfg.codeRoot, "github.com", environment.get("GITHUB_USER", "AMDphreak"), "agent-rules");
+	auto personalUser = exists(buildPath(personalDir, "RULES.md")) ? buildPath(personalDir, "RULES.md") : buildPath(personalDir, "user.md");
 
 	auto buf = appender!string();
 	buf.put(AGENT_RULES_BEGIN ~ "\n");

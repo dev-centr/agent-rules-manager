@@ -47,9 +47,10 @@ BootstrapResult generateBootstrapDoc(const RulesConfig cfg, string outPathOverri
 	}
 	res.orgRepos.sort!((a, b) => a.toLower < b.toLower);
 
+	auto codeCanon = cfg.codeRoot.length ? buildPath(cfg.codeRoot, "github.com", "dev-centr", "agent-rules") : "";
 	auto canonDir = res.canonicalRepo.length
 		? res.canonicalRepo
-		: buildPath(cfg.codeRoot, "github.com", "dev-centr", "agent-rules");
+		: ((codeCanon.length && exists(codeCanon)) ? codeCanon : cfg.rulesRepoPath);
 	auto installAgent = buildPath(canonDir, "INSTALL-AGENT.md");
 
 	auto buf = appender!string();
@@ -129,14 +130,16 @@ import std.conv : to;
 string buildInstallPrompt(const RulesConfig cfg, string workspacePath = "")
 {
 	auto bootstrapPath = buildPath(cfg.codeRoot, "AGENT-BOOTSTRAP.md");
-	auto canonInstall = buildPath(cfg.rulesRepoPath, "INSTALL-AGENT.md");
+	auto codeCanon = cfg.codeRoot.length ? buildPath(cfg.codeRoot, "github.com", "dev-centr", "agent-rules") : "";
+	auto canonRepo = (codeCanon.length && exists(codeCanon)) ? codeCanon : cfg.rulesRepoPath;
+	auto canonInstall = buildPath(canonRepo, "INSTALL-AGENT.md");
 	auto wsNote = workspacePath.length ? workspacePath : "<workspace>";
 
 	auto buf = appender!string();
 	buf.put("Bootstrap yourself into Ryan Johnson's layered agent-rules system:\n\n");
 	buf.put("1. **Discover all rule layers (Portable + Personal + Org + Repo):**\n");
 	buf.put("   Read `" ~ bootstrapPath ~ "` and `" ~ canonInstall ~ "`.\n");
-	buf.put("   Always apply BOTH canonical `" ~ cfg.rulesRepoPath ~ "` AND personal fork (`AMDphreak/agent-rules`) AND the active org wrapper (`$CODE_ROOT/<host>/<owner>/agent-rules/AGENTS.md`) plus repo `AGENTS.md` (Org wins over Portable/Personal; Project does not override Org).\n\n");
+	buf.put("   Always apply BOTH canonical `" ~ canonRepo ~ "` AND personal fork (`AMDphreak/agent-rules`) AND the active org wrapper (`$CODE_ROOT/<host>/<owner>/agent-rules/AGENTS.md`) plus repo `AGENTS.md` (Org wins over Portable/Personal; Project does not override Org).\n\n");
 	buf.put("2. **Probe your session permissions first and pick Mode 1, 2, or 3:**\n");
 	buf.put("   - **Mode 1 (Unrestricted host access):** Read rule repos directly from `" ~ cfg.codeRoot ~ "` and skills from your `SKILLS_DISCOVERY_ROOT`.\n");
 	buf.put("   - **Mode 2 (Workspace-jailed FS + shell):** Run `agent-rules mount --workspace \"" ~ wsNote ~ "\"` so `.agent-rules/{canonical,personal,org,skills}` & `BOOTSTRAP.md` appear inside the workspace (auto-gitignored). Read `./.agent-rules/...` directly.\n");

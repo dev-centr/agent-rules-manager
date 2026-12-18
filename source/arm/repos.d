@@ -72,9 +72,6 @@ DiscoveredRepo[] discoverRulesRepos(const RulesConfig cfg)
 		repos ~= DiscoveredRepo(norm, role);
 	}
 
-	if (cfg.rulesRepoPath.length)
-		addIfRepo(cfg.rulesRepoPath, "canonical");
-
 	auto ghUser = environment.get("GITHUB_USER", "AMDphreak").toLower;
 
 	if (cfg.codeRoot.length)
@@ -109,6 +106,9 @@ DiscoveredRepo[] discoverRulesRepos(const RulesConfig cfg)
 			}
 		}
 	}
+
+	if (cfg.rulesRepoPath.length)
+		addIfRepo(cfg.rulesRepoPath, "canonical");
 
 	foreach (p; cfg.syncRepos)
 		addIfRepo(p, "custom");
