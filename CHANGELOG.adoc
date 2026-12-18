@@ -1,18 +1,3 @@
 = Changelog
-:toc:
 
-== 0.2.0 — 2026-12-16
-
-* *Agent Rules Manager rewrite*: replaced the legacy `rulesd` daemon + Electron tray UI with the D + `tgc` headless `agent-rules` engine/CLI, thin `rules-manager:client` transport, and a standalone Tauri v2 + SolidJS 2 + `solid-ui` desktop application (`AgentRulesManager`).
-* *Theme Engine extraction*: moved `@devcentr/theme-engine` into its own repository (`dev-centr/theme-engine`) consumed by both Rundock and Agent Rules Manager.
-* *Supply-chain remote guard*: added pre-pull inspection (`agent-rules repos guard` / HTTP `/v1/repos/guard`) blocking unreviewed or injection-flagged incoming rules commits (`exit 4`) until explicitly approved.
-* *Cross-harness skills matrix & 9-layer explorer*: inspect `ALWAYS_ON_RULES`, `LOCAL_RULES_DIR`, `SKILLS_DISCOVERY_ROOT`, `harness.md`, layered repo rules (0-8), and repair skill junctions per harness or all at once.
-* *AgentWorkspace stewardship*: monitor junction health, global `utilities/`, session `plan-stack.kdl` files, and safely clean aged `temp/scratch/` buckets.
-* *Ibex + FreeCLI packaging*: ships Start Menu desktop launcher, `agent-rules` FreeCLI shim, `help.sdl` (`prohelp`), WinGet manifests, Homebrew formula, and standardized 3-card App Essentials `Updates & Diagnostics`.
-* *Vibrato integration*: adds a helper probe for `agent-rules` alongside legacy `rulesd` and an *Open Agent Rules Manager* launcher in Vibrato's Rules panel.
-
-== 0.1.0 — 2026-08-06
-
-* Initial scaffold: D `rulesd` daemon (compose, watch, IPC) + Electron tray UI.
-* Marker protocol for global vs machine agent-rules sections.
-* Docs: junctions temporary; tray DE notes.
+The canonical changelog is published on the Dev-Centr docs hub at https://docs.devcentr.org/tools/rules-manager/changelog/ (source: `docs/modules/rules-manager/pages/changelog.adoc`).
