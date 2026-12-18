@@ -1,0 +1,41 @@
+name "agent-rules-manager"
+description "Agent Rules Manager -- catalog, guard, compose, and sync layered agent rules, skills, and workspace state across AI harnesses."
+homepage "https://github.com/dev-centr/agent-rules-manager"
+authors "DevCentr"
+license "MIT"
+copyright "Copyright (c) 2026 DevCentr"
+
+targetName "agent-rules"
+sourcePaths "source"
+importPaths "source"
+stringImportPaths "."
+
+dependency "agent-rules-manager:client" version="*"
+dependency "tgc" version="~>0.2.1"
+dependency "prohelp" version="~>0.5.0"
+dependency "sdlang-d" version="~>0.10.6"
+
+configuration "application" {
+	targetType "executable"
+	mainSourceFile "source/app.d"
+	versions "Tgc_default"
+}
+
+configuration "unittest" {
+	targetType "executable"
+	targetName "agent-rules-tests"
+	mainSourceFile "tests/main.d"
+	excludedSourceFiles "source/app.d"
+	sourcePaths "source" "tests"
+	importPaths "source" "tests"
+	versions "Tgc_default"
+}
+
+subPackage {
+	name "client"
+	description "agent-rules-manager:client -- D client library for the Agent Rules Manager engine over a named pipe (Windows) or Unix domain socket."
+	targetType "library"
+	sourcePaths "client/source"
+	importPaths "client/source"
+	stringImportPaths "."
+}
