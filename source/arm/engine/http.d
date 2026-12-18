@@ -13,6 +13,7 @@ import std.socket;
 import std.string : startsWith, strip, toLower;
 import std.uri : decodeComponent;
 
+import arm.bundle : handleStatelessMcpJsonRpc;
 import arm.client.protocol : armVersion, clientHeader;
 import arm.config : resolveProfileId;
 import arm.repos : stateFilePath;
@@ -47,7 +48,8 @@ string[2] guard(const Request r, ushort port)
 		return ["403", "Origin " ~ origin ~ " is not allowed"];
 	if (r.method == "POST" && r.path.startsWith("/v1/"))
 	{
-		if (!r.header(clientHeader).length)
+		// Allow standard Stateless Streamable HTTP MCP clients on read-only /v1/mcp without custom header.
+		if (r.path != "/v1/mcp" && !r.header(clientHeader).length)
 			return ["403", "mutating requests need the " ~ clientHeader ~ " header"];
 		if (!r.header("content-type").toLower.startsWith("application/json"))
 			return ["415", "mutating requests need Content-Type: application/json"];
@@ -95,11 +97,18 @@ string[2] route(string method, string path)
 		if (rest == ["repos"]) return ["repos.list", ""];
 		if (rest == ["harnesses"]) return ["harnesses.list", ""];
 		if (rest.length == 2 && rest[0] == "harnesses") return ["harnesses.show", rest[1]];
+		if (rest.length == 3 && rest[0] == "harnesses" && rest[2] == "rules") return ["harnesses.inspectRules", rest[1]];
 		if (rest == ["skills"]) return ["skills.matrix", ""];
 		if (rest == ["layers"]) return ["layers.list", ""];
 		if (rest == ["workspace"]) return ["workspace.status", ""];
 		if (rest == ["config"]) return ["config.get", ""];
 		if (rest == ["events"]) return ["events.sse", ""];
+		if (rest == ["bootstrap"]) return ["bootstrap.get", ""];
+		if (rest == ["install-prompt"]) return ["installPrompt.get", ""];
+		if (rest == ["bundle"]) return ["bundle.get", ""];
+		if (rest == ["read"]) return ["bundle.read", ""];
+		if (rest == ["mount", "status"]) return ["mount.status", ""];
+		if (rest == ["utcp.json"]) return ["utcp.manual", ""];
 		return ["", ""];
 	}
 	if (method == "POST")
@@ -110,10 +119,16 @@ string[2] route(string method, string path)
 		if (rest == ["repos", "pull"]) return ["repos.pull", ""];
 		if (rest == ["repos", "push"]) return ["repos.push", ""];
 		if (rest == ["harnesses", "sync"]) return ["harnesses.sync", ""];
+		if (rest.length == 4 && rest[0] == "harnesses" && rest[2] == "rules" && rest[3] == "diff") return ["harnesses.diffRules", rest[1]];
+		if (rest.length == 4 && rest[0] == "harnesses" && rest[2] == "rules" && rest[3] == "apply") return ["harnesses.applyRules", rest[1]];
 		if (rest == ["workspace", "clean"]) return ["workspace.cleanScratch", ""];
 		if (rest == ["compose"]) return ["compose.run", ""];
 		if (rest == ["config"]) return ["config.update", ""];
 		if (rest == ["files", "read"]) return ["file.read", ""];
+		if (rest == ["bootstrap"]) return ["bootstrap.generate", ""];
+		if (rest == ["mount"]) return ["mount.apply", ""];
+		if (rest == ["unmount"]) return ["mount.unmount", ""];
+		if (rest == ["mcp"]) return ["mcp.stateless", ""];
 		return ["", ""];
 	}
 	return ["", ""];
@@ -235,6 +250,17 @@ final class HttpApi
 				sse(s, r);
 				return;
 			}
+			if (rt[0] == "mcp.stateless")
+			{
+				auto mcpRes = handleStatelessMcpJsonRpc(state.readConfig(), r.body_);
+				if (mcpRes.type == JSONType.object && mcpRes.object.length == 0)
+				{
+					respond(s, 204, "text/plain", "", cors(r));
+					return;
+				}
+				respond(s, 200, "application/json", mcpRes.toString(), cors(r));
+				return;
+			}
 
 			JSONValue params = JSONValue.emptyObject;
 			if (r.method == "POST" && r.body_.strip.length)
@@ -251,18 +277,20 @@ final class HttpApi
 			}
 			if (rt[1].length)
 				params["name"] = rt[1];
-			if (rt[0] == "status.get" || rt[0] == "layers.list")
+			if (r.method == "GET")
 			{
-				auto repoQ = r.param("repo");
-				if (repoQ.length)
-					params["repo"] = repoQ;
-				auto readQ = r.param("read");
-				if (readQ.length)
-					params["read"] = readQ;
+				foreach (qk; ["repo", "read", "workspace", "org", "ref", "mode", "out"])
+				{
+					auto qv = r.param(qk);
+					if (qv.length)
+						params[qk] = qv;
+				}
 				if (r.param("fetch") == "true")
 					params["fetch"] = true;
 				if (r.param("refresh") == "false")
 					params["refresh"] = false;
+				if (r.param("includeSkills") == "true")
+					params["includeSkills"] = true;
 			}
 			auto result = d.dispatch(rt[0], params, "http");
 			respond(s, 200, "application/json", result.toString(), cors(r));
@@ -413,6 +441,21 @@ unittest
 
 	assert(route("GET", "/v1/status") == ["status.get", ""]);
 	assert(route("GET", "/v1/harnesses/antigravity") == ["harnesses.show", "antigravity"]);
+	assert(route("GET", "/v1/harnesses/antigravity/rules") == ["harnesses.inspectRules", "antigravity"]);
+	assert(route("POST", "/v1/harnesses/antigravity/rules/diff") == ["harnesses.diffRules", "antigravity"]);
+	assert(route("POST", "/v1/harnesses/antigravity/rules/apply") == ["harnesses.applyRules", "antigravity"]);
 	assert(route("POST", "/v1/repos/guard") == ["repos.guard", ""]);
 	assert(route("POST", "/v1/harnesses/sync") == ["harnesses.sync", ""]);
+	assert(route("GET", "/v1/bootstrap") == ["bootstrap.get", ""]);
+	assert(route("GET", "/v1/install-prompt") == ["installPrompt.get", ""]);
+	assert(route("GET", "/v1/bundle") == ["bundle.get", ""]);
+	assert(route("GET", "/v1/utcp.json") == ["utcp.manual", ""]);
+	assert(route("POST", "/v1/mcp") == ["mcp.stateless", ""]);
+
+	Request mcpReq;
+	mcpReq.method = "POST";
+	mcpReq.path = "/v1/mcp";
+	mcpReq.headers["host"] = "127.0.0.1:17355";
+	mcpReq.headers["content-type"] = "application/json";
+	assert(guard(mcpReq, 17355)[0] == "");
 }

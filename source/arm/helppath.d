@@ -1,4 +1,4 @@
-/// Map `agent-rules help <command>` onto `commands <section>` in help.sdl.
+/// Map `agent-rules help <command>` onto `commands <topic>` in help.kdl.
 module arm.helppath;
 
 import std.algorithm.searching : startsWith;
@@ -16,6 +16,13 @@ immutable string[2][] commandSections = [
 	["sync", "sync"],
 	["workspace", "workspace"],
 	["compose", "compose"],
+	["bootstrap", "bootstrap"],
+	["install-prompt", "install-prompt"],
+	["mount", "mount"],
+	["unmount", "unmount"],
+	["mount-status", "mount-status"],
+	["bundle", "bundle"],
+	["read", "read"],
 	["engine", "engine"],
 	["serve", "engine"],
 	["mcp", "mcp"],
@@ -62,7 +69,7 @@ unittest
 {
 	import prohelp.config : InterceptConfig, loadCommand;
 
-	auto cmd = loadCommand(InterceptConfig.fromContent(import("help.sdl"), "help.sdl"));
+	auto cmd = loadCommand(InterceptConfig.fromContent(import("help.kdl"), "help.kdl"));
 	foreach (pair; commandSections)
 	{
 		auto path = resolveHelpPath(cmd, [pair[0]]);

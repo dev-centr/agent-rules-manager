@@ -8,8 +8,13 @@ import std.json;
 import std.stdio : readln, stdout, writeln;
 import std.string : strip;
 
+import arm.bootstrap : buildInstallPrompt;
+import arm.bundle : buildRuleBundle, readLogicalRef;
 import arm.client;
+import arm.config : loadOrDefaultConfig;
 import arm.model : getBool, getLong, getStr;
+import arm.mount : inspectMountStatus, mountResultToJson;
+import arm.rules_merge : diffHarnessRules, diffToJson, inspectHarnessRules, inspectToJson;
 
 private immutable string serverInstructions =
 	"Agent Rules Manager catalogs, guards, and syncs layered agent rules, skills, and AgentWorkspace scratch state.\n" ~
@@ -78,6 +83,73 @@ private immutable string toolsJson = q"JSON
     "name": "arm_workspace_status",
     "description": "Inspect AgentWorkspace health, utilities/, temp/scratch/ buckets, sessions/, and read-only spill roots.",
     "inputSchema": { "type": "object", "properties": {} }
+  },
+  {
+    "name": "arm_install_prompt",
+    "description": "Return the universal seed prompt for bootstrapping an AI agent/harness across all 9 rule layers and 3 sandboxed workflows (daemon-free).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workspace": { "type": "string", "description": "Optional workspace path." }
+      }
+    }
+  },
+  {
+    "name": "arm_rule_bundle",
+    "description": "Aggregate effective 9-layer policy files with provenance SHAs/tags for strict-sandbox or shell-less callers (daemon-free).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workspace": { "type": "string" },
+        "org": { "type": "string" },
+        "includeSkills": { "type": "boolean" }
+      }
+    }
+  },
+  {
+    "name": "arm_read_rule",
+    "description": "Read a specific logical rule or skill file (`canonical/...`, `personal/...`, `org:<owner>/...`, `skill:<name>`, `bootstrap`, `install-prompt`).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ref": { "type": "string" },
+        "workspace": { "type": "string" }
+      },
+      "required": ["ref"]
+    }
+  },
+  {
+    "name": "arm_inspect_harness_rules",
+    "description": "Inspect current on-disk harness rules, permissions, and user customizations without modifying disk.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "harness": { "type": "string" }
+      },
+      "required": ["harness"]
+    }
+  },
+  {
+    "name": "arm_diff_harness_rules",
+    "description": "Preview a non-destructive merge diff against a harness's rules file (read-only).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "harness": { "type": "string" },
+        "mode": { "type": "string" }
+      },
+      "required": ["harness"]
+    }
+  },
+  {
+    "name": "arm_mount_status",
+    "description": "Inspect `.agent-rules/` workspace mount status and gitignore protection.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workspace": { "type": "string" }
+      }
+    }
   }
 ]
 JSON";
@@ -152,27 +224,44 @@ int runMcp()
 				JSONValue args = JSONValue.emptyObject;
 				if (auto a = "arguments" in params.object)
 					args = *a;
-				auto c = ensureClient();
 				JSONValue payload;
 				switch (toolName)
 				{
+				case "arm_install_prompt":
+					payload = JSONValue(["prompt": JSONValue(buildInstallPrompt(loadOrDefaultConfig(), getStr(args, "workspace")))]);
+					break;
+				case "arm_rule_bundle":
+					payload = buildRuleBundle(loadOrDefaultConfig(), getStr(args, "workspace"), getStr(args, "org"), getBool(args, "includeSkills", false));
+					break;
+				case "arm_read_rule":
+					payload = readLogicalRef(loadOrDefaultConfig(), getStr(args, "ref"), getStr(args, "workspace"));
+					break;
+				case "arm_inspect_harness_rules":
+					payload = inspectToJson(inspectHarnessRules(loadOrDefaultConfig(), getStr(args, "harness")));
+					break;
+				case "arm_diff_harness_rules":
+					payload = diffToJson(diffHarnessRules(loadOrDefaultConfig(), getStr(args, "harness"), getStr(args, "mode", "managed-block")));
+					break;
+				case "arm_mount_status":
+					payload = mountResultToJson(inspectMountStatus(getStr(args, "workspace", ".")));
+					break;
 				case "arm_status":
-					payload = c.status(getBool(args, "fetch"), getStr(args, "repo"));
+					payload = ensureClient().status(getBool(args, "fetch"), getStr(args, "repo"));
 					break;
 				case "arm_repos_fetch":
-					payload = c.call("repos.fetch", args);
+					payload = ensureClient().call("repos.fetch", args);
 					break;
 				case "arm_repos_guard":
-					payload = c.call("repos.guard", args);
+					payload = ensureClient().call("repos.guard", args);
 					break;
 				case "arm_repos_pull":
-					payload = c.call("repos.pull", args);
+					payload = ensureClient().call("repos.pull", args);
 					break;
 				case "arm_harnesses_sync":
-					payload = c.call("harnesses.sync", args);
+					payload = ensureClient().call("harnesses.sync", args);
 					break;
 				case "arm_workspace_status":
-					payload = c.call("workspace.status", args);
+					payload = ensureClient().call("workspace.status", args);
 					break;
 				default:
 					writeError(id, -32601, "Unknown tool: " ~ toolName);

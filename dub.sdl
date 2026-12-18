@@ -12,7 +12,8 @@ stringImportPaths "."
 
 dependency "agent-rules-manager:client" version="*"
 dependency "tgc" version="~>0.2.1"
-dependency "prohelp" version="~>0.5.0"
+dependency "prohelp" version="~>0.7.0"
+dependency "kdl" version="~>0.2.0"
 dependency "sdlang-d" version="~>0.10.6"
 
 configuration "application" {

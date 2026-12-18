@@ -3,17 +3,26 @@ module arm.cli;
 
 import std.algorithm.searching : canFind, startsWith;
 import std.conv : to;
-import std.file : exists, thisExePath;
+import std.file : exists, isFile, readText, thisExePath;
 import std.json;
 import std.stdio : stderr, write, writeln;
 import std.string : indexOf, leftJustify, strip, toLower;
 
+import arm.bootstrap : bootstrapResultToJson, buildInstallPrompt, generateBootstrapDoc;
+import arm.bundle : buildRuleBundle, readLogicalRef;
 import arm.client;
 import arm.compose : composeOnce;
-import arm.config : defaultConfig, detectHostname, loadOrDefaultConfig, resolveProfileId, saveConfig;
+import arm.config : defaultConfig, detectHostname, loadOrDefaultConfig, resolveProfileId, RulesConfig, saveConfig;
 import arm.engine.daemon : runEngine;
+import arm.harnesses : harnessesToJson, harnessToJson, loadHarnesses;
+import arm.layers : layersToJson, readLayerFile, resolveRuleLayers;
 import arm.mcp : runMcp;
 import arm.model : getBool, getLong, getStr;
+import arm.mount : inspectMountStatus, mountResultToJson, mountWorkspace, unmountWorkspace;
+import arm.repos : discoverRulesRepos, inspectRepo, reposToJson, RepoStatus;
+import arm.rules_merge : applyHarnessRules, applyToJson, diffHarnessRules, diffToJson, inspectHarnessRules, inspectToJson;
+import arm.skills : auditMatrixToJson, auditSkillMatrix, loadSkillCatalog, skillCatalogToJson;
+import arm.workspace : inspectWorkspace, workspaceToJson;
 
 class UsageException : Exception
 {
@@ -45,7 +54,7 @@ struct Args
 private immutable string[] boolFlags = [
 	"json", "fetch", "push", "dry-run", "yes", "force", "all", "allow-override",
 	"listen", "serve", "compose", "write-config", "debug-dump", "version", "V",
-	"no-color"
+	"no-color", "direct", "copy", "local-exclude", "include-skills"
 ];
 
 Args parseArgs(string[] args)
@@ -91,6 +100,16 @@ Args parseArgs(string[] args)
 	return a;
 }
 
+private ArmClient tryConnectClient(bool forceDirect)
+{
+	if (forceDirect)
+		return null;
+	auto c = new ArmClient();
+	if (c.tryConnect(350))
+		return c;
+	return null;
+}
+
 int run(string[] args)
 {
 	if (args.length < 2)
@@ -106,6 +125,7 @@ int run(string[] args)
 	auto cmd = args[1].toLower;
 	auto a = parseArgs(args[2 .. $]);
 	bool asJson = a.flag("json");
+	auto cfg = loadOrDefaultConfig(a.opt("config"), a.opt("code-root"));
 
 	switch (cmd)
 	{
@@ -115,6 +135,109 @@ int run(string[] args)
 		else
 			writeln("agent-rules ", armVersion);
 		return 0;
+
+	case "bootstrap":
+		auto r = generateBootstrapDoc(cfg, a.opt("out"));
+		if (asJson)
+			writeln(bootstrapResultToJson(r).toPrettyString());
+		else
+		{
+			writeln("Generated ", r.outputPath, " (", r.byteCount, " bytes)");
+			writeln("  canonical: ", r.canonicalRepo);
+			writeln("  personal:  ", r.personalRepo.length ? r.personalRepo : "(none)");
+			writeln("  org repos: ", r.orgRepos.length);
+		}
+		return 0;
+
+	case "install-prompt":
+		auto fmt = a.opt("format", asJson ? "json" : "markdown").toLower;
+		auto prompt = buildInstallPrompt(cfg, a.opt("workspace"));
+		if (fmt == "json" || asJson)
+		{
+			writeln(JSONValue([
+				"codeRoot": JSONValue(cfg.codeRoot),
+				"workspace": JSONValue(a.opt("workspace")),
+				"prompt": JSONValue(prompt),
+			]).toPrettyString());
+		}
+		else
+		{
+			writeln(prompt);
+		}
+		return 0;
+
+	case "mount":
+		auto ws = a.opt("workspace", a.positional.length ? a.positional[0] : ".");
+		auto mr = mountWorkspace(cfg, ws, a.opt("org"), a.flag("copy"), a.flag("local-exclude"));
+		if (asJson)
+			writeln(mountResultToJson(mr).toPrettyString());
+		else
+		{
+			writeln("Mounted .agent-rules into ", mr.workspace, " (mode=", mr.mode, ", gitignore=", mr.gitignoreAction, ", ignoredByGit=", mr.ignoredByGit, ")");
+			foreach (e; mr.entries)
+				writeln("  ", leftJustify(e.slot, 12), " ", e.ok ? "[ok]" : "[err]", " ", e.mode, " -> ", e.targetPath);
+			foreach (er; mr.errors)
+				stderr.writeln("mount error: ", er);
+		}
+		return mr.ok ? 0 : 1;
+
+	case "unmount":
+		auto ws = a.opt("workspace", a.positional.length ? a.positional[0] : ".");
+		auto ur = unmountWorkspace(ws);
+		if (asJson)
+			writeln(mountResultToJson(ur).toPrettyString());
+		else
+		{
+			writeln("Unmounted ", ur.mountDir, " (gitignore=", ur.gitignoreAction, ")");
+			foreach (er; ur.errors)
+				stderr.writeln("unmount error: ", er);
+		}
+		return ur.ok ? 0 : 1;
+
+	case "mount-status":
+		auto ws = a.opt("workspace", a.positional.length ? a.positional[0] : ".");
+		auto st = inspectMountStatus(ws);
+		if (asJson)
+			writeln(mountResultToJson(st).toPrettyString());
+		else
+		{
+			writeln("Mount status for ", st.workspace, ": mounted=", st.mounted,
+				st.mounted ? (" mode=" ~ st.mode ~ " ignoredByGit=" ~ st.ignoredByGit.to!string) : "");
+			foreach (e; st.entries)
+				writeln("  ", leftJustify(e.slot, 12), " ", e.ok ? "[present]" : "[missing]", " ", e.mode, " -> ", e.targetPath);
+		}
+		return 0;
+
+	case "bundle":
+		auto ws = a.opt("workspace", a.opt("repo"));
+		auto b = buildRuleBundle(cfg, ws, a.opt("org"), a.flag("include-skills"));
+		if (asJson)
+			writeln(b.toPrettyString());
+		else
+		{
+			writeln("# Aggregated Agent Rules Bundle (codeRoot=", cfg.codeRoot, ")");
+			foreach (l; b["layers"].array)
+			{
+				if (!getBool(l, "present"))
+					continue;
+				writeln("\n## ", getStr(l, "title"), " (`", getStr(l, "path"), "`)");
+				writeln(getStr(l, "content"));
+			}
+		}
+		return 0;
+
+	case "read":
+		if (!a.positional.length && !a.opt("ref").length)
+			throw new UsageException("usage: agent-rules read <ref> [--workspace PATH] [-json]");
+		auto logicalRef = a.opt("ref", a.positional.length ? a.positional[0] : "");
+		auto res = readLogicalRef(cfg, logicalRef, a.opt("workspace"));
+		if (asJson)
+			writeln(res.toPrettyString());
+		else if (getBool(res, "ok"))
+			write(getStr(res, "content"));
+		else
+			stderr.writeln("read error: ", getStr(res, "error"));
+		return getBool(res, "ok") ? 0 : 1;
 
 	case "mcp":
 		return runMcp();
@@ -191,30 +314,66 @@ int run(string[] args)
 		return 0;
 
 	case "status":
-		auto c = ArmClient.connectOrStart(thisExePath());
-		scope (exit)
-			c.close();
-		auto res = c.status(a.flag("fetch"), a.opt("repo"));
+		auto directC = tryConnectClient(a.flag("direct"));
+		if (directC !is null)
+		{
+			scope (exit)
+				directC.close();
+			auto res = directC.status(a.flag("fetch"), a.opt("repo"));
+			if (asJson)
+				writeln(res.toPrettyString());
+			else
+				printStatusSummary(res);
+			return 0;
+		}
+		if (a.flag("fetch"))
+		{
+			auto c = ArmClient.connectOrStart(thisExePath());
+			scope (exit)
+				c.close();
+			auto res = c.status(true, a.opt("repo"));
+			if (asJson)
+				writeln(res.toPrettyString());
+			else
+				printStatusSummary(res);
+			return 0;
+		}
+		auto directSnap = directStatusJson(cfg, a.opt("repo"));
 		if (asJson)
-			writeln(res.toPrettyString());
+			writeln(directSnap.toPrettyString());
 		else
-			printStatusSummary(res);
+			printStatusSummary(directSnap);
 		return 0;
 
 	case "repos":
 		auto sub = a.positional.length ? a.positional[0].toLower : "list";
-		auto c = ArmClient.connectOrStart(thisExePath());
-		scope (exit)
-			c.close();
 		if (sub == "list")
 		{
-			auto res = c.call("repos.list", JSONValue(["refresh": JSONValue(a.flag("fetch"))]));
+			auto c = tryConnectClient(a.flag("direct") || !a.flag("fetch"));
+			if (c !is null && !a.flag("direct"))
+			{
+				scope (exit)
+					c.close();
+				auto res = c.call("repos.list", JSONValue(["refresh": JSONValue(a.flag("fetch"))]));
+				if (asJson)
+					writeln(res.toPrettyString());
+				else
+					printRepos(res["repos"]);
+				return 0;
+			}
+			RepoStatus[] list;
+			foreach (d; discoverRulesRepos(cfg))
+				list ~= inspectRepo(d.path, d.role, false);
+			auto res = JSONValue(["repos": reposToJson(list)]);
 			if (asJson)
 				writeln(res.toPrettyString());
 			else
 				printRepos(res["repos"]);
 			return 0;
 		}
+		auto c = ArmClient.connectOrStart(thisExePath());
+		scope (exit)
+			c.close();
 		if (sub == "fetch")
 		{
 			JSONValue p = JSONValue.emptyObject;
@@ -270,15 +429,96 @@ int run(string[] args)
 
 	case "harnesses":
 		auto sub = a.positional.length ? a.positional[0].toLower : "list";
-		auto c = ArmClient.connectOrStart(thisExePath());
-		scope (exit)
-			c.close();
+		// Daemon-free rule inspection, non-destructive diff, and guarded apply
+		if (sub == "inspect")
+		{
+			if (a.positional.length < 2)
+				throw new UsageException("usage: agent-rules harnesses inspect <name> [-json]");
+			auto insp = inspectHarnessRules(cfg, a.positional[1]);
+			auto j = inspectToJson(insp);
+			if (asJson)
+				writeln(j.toPrettyString());
+			else
+			{
+				writeln("Harness: ", insp.harness, " (", insp.detectedConvention, ")");
+				writeln("  target: ", insp.targetPath);
+				writeln("  exists=", insp.existsOnDisk, " readable=", insp.readable, " writable=", insp.writable);
+				writeln("  managedBlock=", insp.hasManagedBlock, " userCustomizations=", insp.hasUserCustomizations);
+				foreach (w; insp.warnings)
+					writeln("  warning: ", w);
+				if (insp.error.length)
+					stderr.writeln("  error: ", insp.error);
+			}
+			return insp.error.length ? 1 : 0;
+		}
+		if (sub == "diff")
+		{
+			if (a.positional.length < 2)
+				throw new UsageException("usage: agent-rules harnesses diff <name> [--mode managed-block|append|replace] [-json]");
+			auto d = diffHarnessRules(cfg, a.positional[1], a.opt("mode", "managed-block"));
+			if (asJson)
+				writeln(diffToJson(d).toPrettyString());
+			else
+			{
+				if (d.inspect.error.length)
+				{
+					stderr.writeln(d.inspect.error);
+					return 1;
+				}
+				writeln("Target: ", d.inspect.targetPath, " (writable=", d.inspect.writable, ", changed=", d.changed, ")");
+				if (d.changed)
+					write(d.unifiedDiff);
+				else
+					writeln("Already up to date.");
+			}
+			return 0;
+		}
+		if (sub == "apply")
+		{
+			if (a.positional.length < 2)
+				throw new UsageException("usage: agent-rules harnesses apply <name> [--mode managed-block|append|replace] [--content-file PATH] [--yes] [-json]");
+			string customBody;
+			auto cf = a.opt("content-file");
+			if (cf.length)
+			{
+				if (!exists(cf) || !isFile(cf))
+					throw new UsageException("content-file does not exist: " ~ cf);
+				customBody = readText(cf);
+			}
+			auto ap = applyHarnessRules(cfg, a.positional[1], a.opt("mode", "managed-block"), customBody, a.flag("yes"));
+			if (asJson)
+				writeln(applyToJson(ap).toPrettyString());
+			else
+			{
+				writeln(ap.message);
+				if (ap.backupPath.length)
+					writeln("  backup: ", ap.backupPath);
+				if (ap.dryRun && ap.unifiedDiff.length)
+					write(ap.unifiedDiff);
+			}
+			if (ap.dryRun)
+				return 0;
+			return ap.ok ? 0 : 1;
+		}
+
+		// Read-only list/show with daemon-free fallback
+		auto hc = tryConnectClient(a.flag("direct"));
 		if (sub == "show" || (sub == "audit" && a.positional.length > 1))
 		{
 			auto target = a.positional.length > 1 ? a.positional[1] : "";
 			if (!target.length)
 				throw new UsageException("usage: agent-rules harnesses show <name>");
-			auto res = c.call("harnesses.show", JSONValue(["name": JSONValue(target)]));
+			JSONValue res;
+			if (hc !is null)
+			{
+				scope (exit)
+					hc.close();
+				res = hc.call("harnesses.show", JSONValue(["name": JSONValue(target)]));
+			}
+			else
+			{
+				res = directHarnessShowJson(cfg, target);
+			}
 			if (asJson)
 				writeln(res.toPrettyString());
 			else
@@ -291,19 +531,43 @@ int run(string[] args)
 			}
 			return 0;
 		}
-		auto res = c.call("harnesses.list", JSONValue(["refresh": JSONValue(false)]));
-		if (asJson)
-			writeln(res.toPrettyString());
+		JSONValue listRes;
+		if (hc !is null)
+		{
+			scope (exit)
+				hc.close();
+			listRes = hc.call("harnesses.list", JSONValue(["refresh": JSONValue(false)]));
+		}
 		else
-			printHarnesses(res["harnesses"]);
+		{
+			listRes = JSONValue(["harnesses": harnessesToJson(loadHarnesses(cfg.harnessMdPath, cfg.codeRoot, cfg.rulesRepoPath))]);
+		}
+		if (asJson)
+			writeln(listRes.toPrettyString());
+		else
+			printHarnesses(listRes["harnesses"]);
 		return 0;
 
 	case "skills":
 		auto sub = a.positional.length ? a.positional[0].toLower : "matrix";
-		auto c = ArmClient.connectOrStart(thisExePath());
-		scope (exit)
-			c.close();
-		auto res = c.call("skills.matrix", JSONValue(["refresh": JSONValue(false)]));
+		auto sc = tryConnectClient(a.flag("direct"));
+		JSONValue res;
+		if (sc !is null)
+		{
+			scope (exit)
+				sc.close();
+			res = sc.call("skills.matrix", JSONValue(["refresh": JSONValue(false)]));
+		}
+		else
+		{
+			auto hs = loadHarnesses(cfg.harnessMdPath, cfg.codeRoot, cfg.rulesRepoPath);
+			auto cats = loadSkillCatalog(cfg.codeRoot, cfg.rulesRepoPath);
+			res = JSONValue([
+				"skills": skillCatalogToJson(cats),
+				"harnesses": harnessesToJson(hs),
+				"matrix": auditMatrixToJson(auditSkillMatrix(cats, hs)),
+			]);
+		}
 		if (sub == "show")
 		{
 			if (a.positional.length < 2)
@@ -367,14 +631,33 @@ int run(string[] args)
 		return 0;
 
 	case "layers":
-		auto c = ArmClient.connectOrStart(thisExePath());
-		scope (exit)
-			c.close();
-		JSONValue p = JSONValue([
-			"repo": JSONValue(a.opt("repo")),
-			"read": JSONValue(a.opt("read")),
-		]);
-		auto res = c.call("layers.list", p);
+		auto lc = tryConnectClient(a.flag("direct"));
+		JSONValue res;
+		if (lc !is null)
+		{
+			scope (exit)
+				lc.close();
+			JSONValue p = JSONValue([
+				"repo": JSONValue(a.opt("repo")),
+				"read": JSONValue(a.opt("read")),
+			]);
+			res = lc.call("layers.list", p);
+		}
+		else
+		{
+			auto ls = resolveRuleLayers(cfg.codeRoot, a.opt("repo"), cfg.rulesRepoPath);
+			res = JSONValue(["layers": layersToJson(ls)]);
+			auto rid = a.opt("read");
+			if (rid.length)
+			{
+				foreach (l; ls)
+					if (l.id == rid)
+					{
+						res["content"] = JSONValue(l.present ? readLayerFile(l.path) : "");
+						break;
+					}
+			}
+		}
 		if (asJson)
 			writeln(res.toPrettyString());
 		else
@@ -389,11 +672,11 @@ int run(string[] args)
 
 	case "workspace":
 		auto sub = a.positional.length ? a.positional[0].toLower : "status";
-		auto c = ArmClient.connectOrStart(thisExePath());
-		scope (exit)
-			c.close();
 		if (sub == "clean")
 		{
+			auto c = ArmClient.connectOrStart(thisExePath());
+			scope (exit)
+				c.close();
 			if (!a.flag("dry-run") && !a.flag("yes"))
 				throw new UsageException("Pass --dry-run to preview or --yes to delete aged scratch.");
 			auto days = a.opt("older-than", "14").to!int;
@@ -407,7 +690,18 @@ int run(string[] args)
 				writeln("Scratch clean (dryRun=", getBool(res, "dryRun"), "): removed=", res["removed"].array.length, " freedBytes=", getLong(res, "freedBytes"));
 			return 0;
 		}
-		auto res = c.call("workspace.status", JSONValue(["refresh": JSONValue(false)]));
+		auto wc = tryConnectClient(a.flag("direct"));
+		JSONValue res;
+		if (wc !is null)
+		{
+			scope (exit)
+				wc.close();
+			res = wc.call("workspace.status", JSONValue(["refresh": JSONValue(false)]));
+		}
+		else
+		{
+			res = workspaceToJson(inspectWorkspace(cfg.agentWorkspaceRoot));
+		}
 		if (asJson)
 			writeln(res.toPrettyString());
 		else
@@ -421,10 +715,19 @@ int run(string[] args)
 		return 0;
 
 	case "compose":
-		auto c = ArmClient.connectOrStart(thisExePath());
-		scope (exit)
-			c.close();
-		auto res = c.call("compose.run");
+		auto cc = tryConnectClient(a.flag("direct"));
+		JSONValue res;
+		if (cc !is null)
+		{
+			scope (exit)
+				cc.close();
+			res = cc.call("compose.run");
+		}
+		else
+		{
+			import arm.compose : composeResultToJson;
+			res = composeResultToJson(composeOnce(cfg, detectHostname()));
+		}
 		if (asJson)
 			writeln(res.toPrettyString());
 		else
@@ -434,6 +737,39 @@ int run(string[] args)
 	default:
 		throw new UsageException("unknown command '" ~ args[1] ~ "'. Run `agent-rules help`.");
 	}
+}
+
+private JSONValue directStatusJson(const RulesConfig cfg, string projectRepo)
+{
+	RepoStatus[] repos;
+	foreach (d; discoverRulesRepos(cfg))
+		repos ~= inspectRepo(d.path, d.role, false);
+	auto hs = loadHarnesses(cfg.harnessMdPath, cfg.codeRoot, cfg.rulesRepoPath);
+	auto cats = loadSkillCatalog(cfg.codeRoot, cfg.rulesRepoPath);
+	auto mat = auditSkillMatrix(cats, hs);
+	auto ls = resolveRuleLayers(cfg.codeRoot, projectRepo, cfg.rulesRepoPath);
+	auto ws = inspectWorkspace(cfg.agentWorkspaceRoot);
+	return JSONValue([
+		"direct": JSONValue(true),
+		"hostname": JSONValue(detectHostname()),
+		"repos": reposToJson(repos),
+		"harnesses": harnessesToJson(hs),
+		"skills": skillCatalogToJson(cats),
+		"matrix": auditMatrixToJson(mat),
+		"layers": layersToJson(ls),
+		"workspace": workspaceToJson(ws),
+	]);
+}
+
+private JSONValue directHarnessShowJson(const RulesConfig cfg, string name)
+{
+	auto hs = loadHarnesses(cfg.harnessMdPath, cfg.codeRoot, cfg.rulesRepoPath);
+	foreach (h; hs)
+	{
+		if (h.name.toLower == name.toLower)
+			return harnessToJson(h);
+	}
+	throw new ArmError(-32004, "unknown harness: " ~ name);
 }
 
 private int runLegacyFlags(const Args a)

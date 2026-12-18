@@ -1,0 +1,193 @@
+command "agent-rules" {
+    title "Agent Rules Manager"
+    summary "Catalog, guard, compose, and sync layered agent rules, skills, and workspace state across AI harnesses."
+    description "Agent Rules Manager keeps your agent-rules repositories, 9-layer policy stack, per-harness skill junctions, and AgentWorkspace scratch state aligned across harnesses without spending agent tokens. Supports daemon-free bootstrap/mount/bundle/merge commands as well as a headless D engine with state.kdl persistence, loopback HTTP+SSE/UTCP/Streamable-HTTP-MCP APIs, and a Tauri v2 desktop UI."
+    homepage "https://github.com/dev-centr/agent-rules-manager"
+    docs "https://docs.devcentr.org/tools/agent-rules-manager/"
+    issues "https://github.com/dev-centr/agent-rules-manager/issues"
+    topic "examples" {
+        summary "The commands to try first"
+        inline #true
+        content """
+            agent-rules <command> [options]
+
+            Works daemon-free for bootstrap, install-prompt, mount, bundle, read, harnesses inspect|diff|apply, and read-only `--direct` inspection. Add -json for machine-readable output.
+            """
+        example "Generate $CODE_ROOT/AGENT-BOOTSTRAP.md (daemon-free)" "agent-rules bootstrap"
+        example "Print the universal agent seed prompt" "agent-rules install-prompt"
+        example "Mount agent-rules layers inside a sandboxed workspace" "agent-rules mount --workspace ."
+        example "Aggregate effective layered rules as JSON (daemon-free)" "agent-rules bundle -json"
+        example "Inspect and diff harness rules safely before editing" "agent-rules harnesses diff antigravity"
+        example "Show overall repo, harness, skill, and workspace drift" "agent-rules status"
+        example "Sync a specific harness deterministically (quota-free)" "agent-rules sync --harness antigravity"
+    }
+    topic "commands" {
+        summary "Subcommands"
+        inline #true
+        topic "version" {
+            summary "Print the version"
+            content "agent-rules version [-json]"
+        }
+        topic "bootstrap" {
+            summary "Write $CODE_ROOT/AGENT-BOOTSTRAP.md with 9-layer discovery & 3 sandboxed workflows (daemon-free)"
+            content """
+                agent-rules bootstrap [--out PATH] [--code-root PATH] [-json]
+
+                Scans $CODE_ROOT for canonical (dev-centr/agent-rules), personal, and org-level agent-rules repositories plus machine.md / harness.md and writes $CODE_ROOT/AGENT-BOOTSTRAP.md. Runs without starting the background engine.
+                """
+        }
+        topic "install-prompt" {
+            summary "Print the universal harness-agnostic seed prompt for bootstrapping any AI agent (daemon-free)"
+            content """
+                agent-rules install-prompt [--workspace PATH] [--format markdown|plain|json] [--code-root PATH]
+
+                Emits a self-contained seed instruction embedding the 9-layer model, session permission probe (Direct FS / `agent-rules mount` / Aggregator CLI|UTCP|MCP), harness rule filename extrapolation, incompatibility rejection gate, and non-destructive merge rules.
+                """
+        }
+        topic "mount" {
+            summary "Surface layered rules & skills inside a workspace via junctions/symlinks/copy + auto-gitignore"
+            content """
+                agent-rules mount [--workspace PATH] [--org OWNER] [--copy] [--local-exclude] [--code-root PATH] [-json]
+
+                Creates <workspace>/.agent-rules/{canonical,personal,org,skills}, BOOTSTRAP.md, and mount.kdl so workspace-jailed agents can read rules without escaping the repo. Automatically protects git status via .gitignore (respecting allow-list `*` gitignores) or .git/info/exclude (`--local-exclude`).
+                """
+        }
+        topic "unmount" {
+            summary "Safely remove a workspace `.agent-rules` mount without touching target repositories"
+            content """
+                agent-rules unmount [--workspace PATH] [-json]
+
+                Detaches directory junctions/symlinks (or removes copied files when mode is copy), removes `.agent-rules/`, and cleans up any `.gitignore` / `.git/info/exclude` block added by `mount`.
+                """
+        }
+        topic "mount-status" {
+            summary "Inspect `.agent-rules/` virtual mount state for a workspace (daemon-free)"
+            content "agent-rules mount-status [--workspace PATH] [-json]"
+        }
+        topic "bundle" {
+            summary "Aggregate effective layered rules for shell-less/sandboxed agents as JSON or markdown (daemon-free)"
+            content """
+                agent-rules bundle [--workspace PATH] [--org OWNER] [--include-skills] [--code-root PATH] [-json]
+
+                Emits the resolved 9-layer rules bundle with repo HEAD SHA, release tag, byte sizes, and SHA-256 checksums.
+                """
+        }
+        topic "read" {
+            summary "Read a specific logical rule or skill file with traversal protection (daemon-free)"
+            content """
+                agent-rules read <ref> [--workspace PATH] [--code-root PATH] [-json]
+
+                Examples: `canonical/user.md`, `personal/user.md`, `org:dev-centr/AGENTS.md`, `skill:sync-agent-rules`, `bootstrap`, `install-prompt`.
+                """
+        }
+        topic "status" {
+            summary "Show full drift summary across repos, harnesses, skills, prereqs, and workspace"
+            depends-on "version"
+            content """
+                agent-rules status [--fetch] [--repo PATH] [--direct] [-json]
+
+                Queries the running engine (or runs daemon-free with `--direct` / offline fallback) and prints repo local/remote SHA & skills-set tags, per-harness sync status, skill link health, prerequisite checks, and AgentWorkspace scratch totals.
+                """
+        }
+        topic "repos" {
+            summary "List, fetch, supply-chain guard, pull, and push agent-rules repositories"
+            depends-on "status"
+            content """
+                agent-rules repos list [--direct] [-json]
+                agent-rules repos fetch [<repo>] [-json]
+                agent-rules repos guard <repo> [-json]
+                agent-rules repos pull <repo> [--allow-override] [-json]
+                agent-rules repos push <repo> [-json]
+
+                `pull` runs rules-supply-chain-guard on HEAD..@{u} and aborts automatically on suspicious diffs or weakened guard files unless --allow-override is explicitly given.
+                """
+        }
+        topic "layers" {
+            summary "Resolve and read the 9-layer rules stack for a repository"
+            depends-on "repos"
+            content """
+                agent-rules layers [--repo PATH] [--read LAYER_ID] [--direct] [-json]
+
+                Resolves Portable, Org, Project, House, Personal, Machine, Harness, Product, and Skills layers along with referenced nested pages.
+                """
+        }
+        topic "harnesses" {
+            summary "Inspect harness.md, audit rule paths, diff non-destructive merges, and apply updates"
+            depends-on "repos"
+            content """
+                agent-rules harnesses list [--direct] [-json]
+                agent-rules harnesses show <name> [--direct] [-json]
+                agent-rules harnesses audit [<name>] [-json]
+                agent-rules harnesses inspect <name> [-json]
+                agent-rules harnesses diff <name> [--mode managed-block|append|replace] [-json]
+                agent-rules harnesses apply <name> [--mode managed-block|append|replace] [--content-file PATH] [--yes] [-json]
+
+                `inspect`, `diff`, and `apply` run daemon-free: `inspect` probes readability/writability and user customizations; `diff` previews a non-destructive merge; `apply` requires `--yes`, writes a timestamped backup first, and re-reads disk to verify the write.
+                """
+        }
+        topic "skills" {
+            summary "Inspect canonical/personal catalogs and the cross-harness install matrix"
+            depends-on "harnesses"
+            content """
+                agent-rules skills list [--direct] [-json]
+                agent-rules skills matrix [--direct] [-json]
+                agent-rules skills show <name> [--direct] [-json]
+
+                Audits every catalog skill against each harness's SKILLS_DISCOVERY_ROOT (linked, missing, broken, wrong-target, excluded, personal-local).
+                """
+        }
+        topic "sync" {
+            summary "Reconcile skill junctions and stamp harness.md without spending agent quotas"
+            depends-on "skills"
+            content """
+                agent-rules sync [--harness NAME | --all] [--fetch] [--push] [--dry-run] [--yes] [--force] [-json]
+
+                Creates or repairs skill junctions for the named harness (respecting SKILLS_EXCLUDED and preserving personal-local experiments) and updates AGENT_RULES_SYNCED_SHA / LABEL / AT in $CODE_ROOT/harness.md.
+                """
+        }
+        topic "workspace" {
+            summary "Inspect AgentWorkspace health, utilities, sessions, and clean aged scratch"
+            depends-on "status"
+            content """
+                agent-rules workspace status [-json]
+                agent-rules workspace scratch [-json]
+                agent-rules workspace clean --older-than DAYS [--dry-run] [--yes] [-json]
+                agent-rules workspace sessions [-json]
+                agent-rules workspace utilities [-json]
+                agent-rules workspace spill [-json]
+
+                Clean never touches utilities/, sessions/, or harness spill roots (harness-registry.json5 is strictly read-only).
+                """
+        }
+        topic "compose" {
+            summary "Compose single-slot markdown from global and machine profile markers"
+            depends-on "layers"
+            content """
+                agent-rules compose [--config PATH] [--code-root PATH] [-json]
+
+                Generates the composed markdown output for harnesses that consume a single rules file.
+                """
+        }
+        topic "engine" {
+            summary "Manage the headless Agent Rules Manager engine"
+            depends-on "status"
+            content """
+                agent-rules engine run
+                agent-rules engine status [-json]
+                agent-rules engine stop [-json]
+                agent-rules serve [-listen | status | stop]
+
+                The engine owns file watching, periodic repo sync & state.kdl persistence, loopback HTTP+SSE/UTCP/Streamable-HTTP-MCP on 127.0.0.1:17355/v1/, and JSON-RPC over named pipe / Unix socket.
+                """
+        }
+        topic "mcp" {
+            summary "Run the Model Context Protocol (MCP) server over stdio for non-shell clients"
+            depends-on "engine"
+            content """
+                agent-rules mcp
+
+                Speaks newline-delimited JSON-RPC 2.0 over stdin/stdout for shell-less or remote MCP hosts. Also available statelessly over HTTP at POST /v1/mcp or via GET /v1/utcp.json.
+                """
+        }
+    }
+}

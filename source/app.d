@@ -10,11 +10,11 @@ import arm.cli : run, UsageException;
 import arm.client : ArmError, armVersion, EngineUnavailable;
 import arm.helppath : isHelpTrigger, rewriteHelpArgs;
 
-private immutable string embeddedHelpSdl = import("help.sdl");
+private immutable string embeddedHelpKdl = import("help.kdl");
 
 int main(string[] args)
 {
-	auto helpCfg = InterceptConfig.fromContent(embeddedHelpSdl, "help.sdl");
+	auto helpCfg = InterceptConfig.fromContent(embeddedHelpKdl, "help.kdl");
 
 	// Preserve legacy rulesd --serve / --compose / --write-config / --debug-dump / --version flags
 	bool isLegacyFlag = args.length >= 2 && (

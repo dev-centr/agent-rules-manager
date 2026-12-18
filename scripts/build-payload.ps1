@@ -40,7 +40,7 @@ foreach ($f in @($app, $engine)) {
 
 Copy-Item -Force $app (Join-Path $payload "AgentRulesManager.exe")
 Copy-Item -Force $engine (Join-Path $payload "engine\agent-rules.exe")
-Copy-Item -Force (Join-Path $repo "help.sdl") (Join-Path $payload "engine\help.sdl")
+Copy-Item -Force (Join-Path $repo "help.kdl") (Join-Path $payload "engine\help.kdl")
 Copy-Item -Force (Join-Path $repo "VERSION") (Join-Path $payload "engine\VERSION")
 Copy-Item -Force (Join-Path $repo "VERSION") (Join-Path $payload "VERSION")
 Copy-Item -Force (Join-Path $repo "LICENSE") (Join-Path $payload "LICENSE")
