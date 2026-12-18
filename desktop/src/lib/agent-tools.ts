@@ -1,3 +1,4 @@
+import { fetchInstallPrompt, inspectHarnessRules } from "~/api";
 import { parseHex } from "@devcentr/theme-engine";
 import {
   clearThemeColors,
@@ -169,6 +170,33 @@ export function registerAgentTools() {
       }
       const res = await runHarnessSync({ harness: String(harness), all: false });
       return JSON.stringify({ ok: true, source: "agent", results: res });
+    },
+  });
+
+  mc.registerTool({
+    name: "get_install_prompt",
+    description: "Return the universal seed prompt for bootstrapping an AI agent across all 9 rule layers and 3 sandboxed workflows.",
+    inputSchema: {
+      type: "object",
+      properties: { workspace: { type: "string" } },
+    },
+    execute: async ({ workspace }) => {
+      const res = await fetchInstallPrompt(typeof workspace === "string" ? workspace : "");
+      return JSON.stringify(res);
+    },
+  });
+
+  mc.registerTool({
+    name: "inspect_harness_rules",
+    description: "Inspect a harness's target rules file, read/write permissions, and user customizations without editing disk.",
+    inputSchema: {
+      type: "object",
+      properties: { harness: { type: "string" } },
+      required: ["harness"],
+    },
+    execute: async ({ harness }) => {
+      const res = await inspectHarnessRules(String(harness ?? ""));
+      return JSON.stringify(res);
     },
   });
 

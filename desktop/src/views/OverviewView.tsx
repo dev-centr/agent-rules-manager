@@ -14,6 +14,7 @@ import {
   runFetchRemotes,
   runHarnessSync,
   runPushRepo,
+  setInstallModalOpen,
   setNotice,
   setSelectedHarness,
   status,
@@ -89,6 +90,9 @@ export default function OverviewView() {
           </Button>
           <Button variant="secondary" size="sm" disabled={Boolean(busyAction())} onClick={() => void handleCompose()}>
             Compose Rules
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setInstallModalOpen(true)}>
+            Install / Seed Agent
           </Button>
         </div>
       </header>

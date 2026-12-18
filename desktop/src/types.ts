@@ -287,4 +287,87 @@ export interface ScratchCleanResult {
   errors: string[];
 }
 
+export interface BootstrapResult {
+  outputPath: string;
+  codeRoot?: string;
+  canonicalRepo?: string;
+  personalRepo?: string;
+  orgRepos?: string[];
+  generatedAt?: string;
+  byteCount?: number;
+  exists?: boolean;
+  content: string;
+  installPrompt?: string;
+}
+
+export interface InstallPromptResult {
+  workspace: string;
+  codeRoot: string;
+  bootstrapPath: string;
+  prompt: string;
+}
+
+export interface MountEntry {
+  slot: string;
+  linkPath: string;
+  targetPath: string;
+  mode: string;
+  ok: boolean;
+  error: string;
+}
+
+export interface MountResult {
+  ok: boolean;
+  mounted: boolean;
+  workspace: string;
+  mountDir: string;
+  manifestPath: string;
+  mode: string;
+  gitignoreAction: string;
+  ignoredByGit: boolean;
+  updatedAt: string;
+  entries: MountEntry[];
+  errors: string[];
+}
+
+export interface HarnessRulesInspect {
+  harness: string;
+  targetPath: string;
+  detectedConvention: string;
+  exists: boolean;
+  readable: boolean;
+  writable: boolean;
+  hasManagedBlock: boolean;
+  hasUserCustomizations: boolean;
+  beforeContent: string;
+  beforeSha256: string;
+  managedBlockTemplate: string;
+  warnings: string[];
+  error: string;
+}
+
+export interface HarnessRulesDiff extends HarnessRulesInspect {
+  mode: string;
+  proposedContent: string;
+  proposedSha256: string;
+  unifiedDiff: string;
+  changed: boolean;
+}
+
+export interface HarnessRulesApply {
+  ok: boolean;
+  dryRun: boolean;
+  verified: boolean;
+  harness: string;
+  targetPath: string;
+  mode: string;
+  backupPath: string;
+  beforeSha256: string;
+  afterSha256: string;
+  afterContent: string;
+  unifiedDiff: string;
+  error: string;
+  message: string;
+}
+
 export type ViewId = "overview" | "harnesses" | "rules" | "skills" | "workspace" | "themes" | "settings";

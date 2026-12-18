@@ -1,10 +1,16 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   ArmConfig,
+  BootstrapResult,
   DevCentrStatus,
   EngineBootstrapStatus,
   EngineInfo,
   GuardReport,
+  HarnessRulesApply,
+  HarnessRulesDiff,
+  HarnessRulesInspect,
+  InstallPromptResult,
+  MountResult,
   PullResult,
   RuleLayer,
   ScratchCleanResult,
@@ -89,3 +95,27 @@ export const saveThemeFile = (suggestedName: string, contents: string) =>
 export const openThemeFile = () => invoke<string | null>("open_theme_file");
 export const publishThemeDiscussion = (title: string, body: string) =>
   invoke<string>("publish_theme_discussion", { title, body });
+
+export const fetchBootstrap = () => apiGet<BootstrapResult>("/v1/bootstrap");
+export const generateBootstrap = (out?: string) =>
+  apiPost<BootstrapResult>("/v1/bootstrap", out ? { out } : {});
+export const fetchInstallPrompt = (workspace = "") =>
+  apiGet<InstallPromptResult>(
+    workspace ? `/v1/install-prompt?workspace=${encodeURIComponent(workspace)}` : "/v1/install-prompt",
+  );
+
+export const fetchMountStatus = (workspace: string) =>
+  apiGet<MountResult>(`/v1/mount/status?workspace=${encodeURIComponent(workspace)}`);
+export const mountWorkspace = (opts: { workspace: string; org?: string; copy?: boolean; localExclude?: boolean }) =>
+  apiPost<MountResult>("/v1/mount", opts);
+export const unmountWorkspace = (workspace: string) =>
+  apiPost<MountResult>("/v1/unmount", { workspace });
+
+export const inspectHarnessRules = (harness: string) =>
+  apiGet<HarnessRulesInspect>(`/v1/harnesses/${encodeURIComponent(harness)}/rules`);
+export const diffHarnessRules = (harness: string, mode = "managed-block", content = "") =>
+  apiPost<HarnessRulesDiff>(`/v1/harnesses/${encodeURIComponent(harness)}/rules/diff`, { mode, content });
+export const applyHarnessRules = (
+  harness: string,
+  opts: { mode?: string; content?: string; yes: boolean },
+) => apiPost<HarnessRulesApply>(`/v1/harnesses/${encodeURIComponent(harness)}/rules/apply`, opts);

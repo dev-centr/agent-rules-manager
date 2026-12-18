@@ -4,7 +4,7 @@ import { openPath, readTextPreview, revealPath } from "~/api";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
-import { busyAction, runHarnessSync, selectedHarness, setNotice, setSelectedHarness, status } from "~/store";
+import { busyAction, runHarnessSync, selectedHarness, setNotice, setRuleMergeHarness, setSelectedHarness, status } from "~/store";
 import { cn } from "~/lib/utils";
 
 function driftBadge(state: string) {
@@ -132,6 +132,13 @@ export default function HarnessesView() {
                   </div>
                   <div class="flex flex-wrap gap-2">
                     <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setRuleMergeHarness(h().name)}
+                    >
+                      Inspect / Merge Rules…
+                    </Button>
+                    <Button
                       size="sm"
                       disabled={Boolean(busyAction())}
                       onClick={() => void runHarnessSync({ harness: h().name })}
@@ -160,6 +167,13 @@ export default function HarnessesView() {
                       {h().alwaysOnRulesPath || h().alwaysOnRulesRaw || "(unset)"}
                     </p>
                     <div class="mt-2 flex flex-wrap gap-1.5">
+                      <Button
+                        variant="secondary"
+                        size="xs"
+                        onClick={() => setRuleMergeHarness(h().name)}
+                      >
+                        Inspect / Diff / Merge…
+                      </Button>
                       <Button
                         variant="outline"
                         size="xs"

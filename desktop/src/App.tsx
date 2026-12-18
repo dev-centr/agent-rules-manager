@@ -3,6 +3,8 @@ import { For, Match, Show, Switch } from "@solidjs/web";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import GuardModal from "~/components/GuardModal";
+import HarnessRuleMergeModal from "~/components/HarnessRuleMergeModal";
+import InstallAgentModal from "~/components/InstallAgentModal";
 import ThemePage from "~/components/ThemePage";
 import ThemeToggle from "~/components/ThemeToggle";
 import { Badge } from "~/components/ui/badge";
@@ -24,6 +26,7 @@ import {
   notice,
   refreshStatus,
   setConnected,
+  setInstallModalOpen,
   setNotice,
   status,
 } from "~/store";
@@ -159,6 +162,15 @@ export default function App() {
               <span class="mr-2 text-xs text-muted-foreground">{msg()}</span>
             )}
           </Show>
+          <Button
+            variant="outline"
+            size="xs"
+            class="mr-1 h-7 px-2 text-xs"
+            onClick={() => setInstallModalOpen(true)}
+            title="Copy universal seed prompt or configure sandboxed workspace mount"
+          >
+            Install Agent
+          </Button>
           <ThemeToggle />
           <Button
             variant="quiet"
@@ -317,6 +329,8 @@ export default function App() {
       </footer>
 
       <GuardModal />
+      <InstallAgentModal />
+      <HarnessRuleMergeModal />
     </div>
   );
 }

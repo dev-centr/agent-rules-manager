@@ -30,6 +30,9 @@ const [guardRepoName, setGuardRepoName] = createSignal<string | null>(null);
 const [guardReport, setGuardReport] = createSignal<GuardReport | null>(null);
 const [guardLoading, setGuardLoading] = createSignal(false);
 
+const [installModalOpen, setInstallModalOpen] = createSignal(false);
+const [ruleMergeHarness, setRuleMergeHarness] = createSignal<string | null>(null);
+
 const [devcentr, setDevcentr] = createSignal<DevCentrStatus>({ installed: false, path: null, protocol: false });
 
 export {
@@ -52,6 +55,10 @@ export {
   setGuardRepoName,
   guardReport,
   guardLoading,
+  installModalOpen,
+  setInstallModalOpen,
+  ruleMergeHarness,
+  setRuleMergeHarness,
   devcentr,
 };
 
