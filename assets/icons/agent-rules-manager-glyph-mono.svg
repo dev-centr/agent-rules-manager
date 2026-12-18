@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="currentColor" role="img" aria-labelledby="armMonoTitle armMonoDesc">
+  <title id="armMonoTitle">Agent Rules Manager</title>
+  <desc id="armMonoDesc">Monochrome mark: recessed vertical sync rail and three stacked axonometric rule plates.</desc>
+  <!-- Four non-overlapping closed subpaths aligned to the 2:1 axonometric grid -->
+  <path fill-rule="evenodd" d="M14 27 L32 18 L32 32 L24 36 L24 68 L32 72 L32 110 L14 101 Z M78 18 L114 36 L78 54 L42 36 Z M34 44 L78 66 L114 48 L114 64 L78 82 L34 60 Z M42 76 L78 94 L114 76 L114 92 L78 110 L42 92 Z"/>
+</svg>
