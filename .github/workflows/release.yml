@@ -1,105 +1,155 @@
-name: release
+name: Release
+
 on:
   push:
-    tags: ["v*"]
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
   workflow_dispatch:
+    inputs:
+      version:
+        description: Optional. Must match VERSION when supplied.
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
 jobs:
-  daemon:
+  engine-targets:
+    name: Engine ${{ matrix.label }}
     strategy:
-      fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            artifact: rulesd-windows
-            binary: rulesd.exe
-          - os: ubuntu-latest
-            artifact: rulesd-linux
-            binary: rulesd
-          - os: macos-latest
-            artifact: rulesd-macos
-            binary: rulesd
+          - label: linux-x64
+            os: ubuntu-latest
+            arch: x86_64
+            ext: ""
+          - label: darwin-arm64
+            os: macos-15
+            arch: aarch64
+            ext: ""
+          - label: darwin-x64
+            os: macos-15-intel
+            arch: x86_64
+            ext: ""
+          - label: windows-arm64
+            os: windows-11-arm
+            arch: aarch64
+            ext: ".exe"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - name: Setup D
-        uses: dlang-community/setup-dlang@v2
+      - uses: dlang-community/setup-dlang@v2
         with:
           compiler: ldc-latest
-      - name: Build rulesd
-        working-directory: daemon
-        run: dub build -b release
-      # Linux and macOS both build "rulesd", so archive per OS: unique release asset
-      # names, and tar keeps the executable bit that artifact zips drop.
-      - name: Package rulesd
-        shell: bash
+      - name: Build engine archive
+        shell: pwsh
         run: |
-          mkdir -p dist
-          if [ "${{ runner.os }}" = "Windows" ]; then
-            powershell -Command "Compress-Archive -Path daemon/${{ matrix.binary }} -DestinationPath dist/${{ matrix.artifact }}.zip -Force"
-          else
-            tar -czf dist/${{ matrix.artifact }}.tar.gz -C daemon ${{ matrix.binary }}
-          fi
+          $ver = ([IO.File]::ReadAllText("VERSION")).Trim()
+          dub build --build=release --compiler=ldc2 --arch=${{ matrix.arch }}
+          New-Item -ItemType Directory -Force -Path dist/stage | Out-Null
+          Copy-Item "agent-rules${{ matrix.ext }}", "help.kdl", "VERSION", "LICENSE" dist/stage -Force
+          if ($IsWindows) {
+            Compress-Archive -Path dist/stage/* -DestinationPath "dist/agent-rules-$ver-${{ matrix.label }}.zip" -Force
+          } else {
+            tar -czf "dist/agent-rules-$ver-${{ matrix.label }}.tar.gz" -C dist/stage .
+          }
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.artifact }}
-          path: |
-            dist/*.zip
-            dist/*.tar.gz
+          name: engine-${{ matrix.label }}
+          path: dist/agent-rules-*
           if-no-files-found: error
           retention-days: 1
-  ui:
-    runs-on: ubuntu-latest
+
+  windows-x64-installer:
+    name: Windows x64 Ibex NSIS + Engine
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: dlang-community/setup-dlang@v2
+        with:
+          compiler: ldc-latest
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
       - uses: pnpm/action-setup@v6
         with:
-          version: 9
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 20
-          cache: pnpm
-          cache-dependency-path: ui/pnpm-lock.yaml
-      - name: Install UI deps
-        working-directory: ui
-        run: pnpm install
-      - name: Note
-        run: echo "Full electron-builder matrix (Win/macOS/Linux AppImage) can run on tagged releases with OS-specific runners."
-  publish:
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: [daemon, ui]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          repository: dev-centr/app-essentials
-          ref: v0.1.0
-          path: .tools/app-essentials
+          version: 11
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
+          cache: pnpm
+          cache-dependency-path: desktop/pnpm-lock.yaml
+      - name: Install Tauri CLI
+        shell: pwsh
+        run: cargo install tauri-cli --version "^2" --locked
+      - name: Install Ibex
+        shell: pwsh
+        run: |
+          gh release download -R dev-centr/ibex-install-builder -p "*windows-x64*" -D tools/ibex
+          Expand-Archive tools/ibex/*.zip -DestinationPath tools/ibex -Force
+          $env:Path = (Resolve-Path tools/ibex).Path + ";" + $env:Path
+          "$((Resolve-Path tools/ibex).Path)" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Stamp and build NSIS installer
+        shell: pwsh
+        run: |
+          $ver = ([IO.File]::ReadAllText("VERSION")).Trim()
+          ./scripts/stamp-version.ps1
+          ./scripts/build-installer.ps1 -Plugin nsis
+          Compress-Archive -Path "dist/payload/engine/*", "LICENSE" -DestinationPath "dist/agent-rules-$ver-windows-x64.zip" -Force
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-x64-bundle
+          path: |
+            dist/*setup*.exe
+            dist/agent-rules-*.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish GitHub Release
+    needs: [engine-targets, windows-x64-installer]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
       - uses: actions/download-artifact@v8
         with:
-          pattern: rulesd-*
-          path: artifacts
+          path: dist
           merge-multiple: true
-      - name: Collect release assets & emit latest.json
+      - name: Generate SHA256SUMS.txt
+        shell: pwsh
         run: |
-          mkdir -p release
-          find artifacts -type f \( -name '*.zip' -o -name '*.tar.gz' \) -exec cp {} release/ \;
-          TAG="${{ github.ref_name }}"
-          VER="${TAG#v}"
-          node .tools/app-essentials/scripts/emit-update-feed.mjs \
-            --app rules-manager \
-            --version "$VER" \
-            --repo dev-centr/rules-manager \
-            --tag "$TAG" \
-            --dir release \
-            --out release
-          ls -la release/
+          $sums = Get-ChildItem dist -File | Sort-Object Name | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$h  $($_.Name)"
+          }
+          [IO.File]::WriteAllText((Resolve-Path dist).Path + "/SHA256SUMS.txt", ($sums -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
       - uses: softprops/action-gh-release@v3
         with:
-          files: release/*
+          files: dist/*
           fail_on_unmatched_files: true
           generate_release_notes: true
+
+  winget:
+    name: Submit to WinGet (DevCentr.AgentRulesManager)
+    needs: publish
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    env:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+    steps:
+      - name: Warn if WINGET_TOKEN missing
+        if: ${{ env.WINGET_TOKEN == '' }}
+        shell: pwsh
+        run: Write-Host "::warning::WINGET_TOKEN is not set; skipping automatic winget-pkgs PR."
+      - name: Submit to microsoft/winget-pkgs
+        if: ${{ env.WINGET_TOKEN != '' }}
+        uses: vedantmgoyal9/winget-releaser@v2
+        with:
+          identifier: DevCentr.AgentRulesManager
+          installers-regex: 'AgentRulesManager-windows-x64-setup\.exe$'
+          token: ${{ secrets.WINGET_TOKEN }}
+          fork-user: AMDphreak

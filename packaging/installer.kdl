@@ -1,0 +1,27 @@
+// Ibex installer project (dev-centr/ibex-install-builder).
+// scripts/build-installer.ps1 copies this file and contract.kdl into dist/payload/ and runs ibex build there.
+installer {
+    name "Agent Rules Manager"
+    version "0.2.0"
+    id "org.devcentr.AgentRulesManager"
+    publisher "DevCentr"
+    description "Headless engine, CLI, and desktop manager for layered agent rules, skills, and AgentWorkspace."
+    plugin "nsis"
+    exe "AgentRulesManager.exe"
+    app-kind gui
+    start-menu-shortcut true
+    add-to-path true
+    path-mode "shim"
+    shim-scope "user"
+    shims {
+        shim "agent-rules" target="engine/agent-rules.exe"
+    }
+    extras {
+        installDir "$LOCALAPPDATA\\Programs\\AgentRulesManager"
+        outFile "AgentRulesManager-windows-x64-setup.exe"
+        requestExecutionLevel "user"
+    }
+    files {
+        file "*"
+    }
+}

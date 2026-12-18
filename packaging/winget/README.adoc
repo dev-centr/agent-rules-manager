@@ -1,0 +1,18 @@
+= WinGet packaging (`DevCentr.AgentRulesManager`)
+
+Agent Rules Manager publishes a per-user NSIS installer built with Ibex (`AgentRulesManager-windows-x64-setup.exe`) on every `v*` GitHub release tag via link:../../.github/workflows/release.yml[`.github/workflows/release.yml`].
+The installer bundles the release `agent-rules.exe` engine/CLI, `AgentRulesManager.exe` desktop client, Start Menu shortcut, and FreeCLI shim (`agent-rules`).
+
+== One-time bootstrap in `microsoft/winget-pkgs`
+
+`vedantmgoyal9/winget-releaser` opens a version-bump PR on `microsoft/winget-pkgs` for each subsequent `v*` tag after the initial manifest lands in `microsoft/winget-pkgs`:
+
+. Tag and push the release (`git tag v0.2.0 && git push origin v0.2.0`) so GitHub Actions publishes `AgentRulesManager-windows-x64-setup.exe` and `SHA256SUMS.txt`.
+. Fill in the `InstallerSha256` hash in `DevCentr.AgentRulesManager.installer.yaml`, validate, and submit the initial PR:
++
+[source,powershell]
+----
+winget validate --manifest packaging\winget
+wingetcreate submit packaging\winget --token $env:WINGET_TOKEN
+----
+. `WINGET_TOKEN` is configured at the `dev-centr` org level and inherited by public repos such as `dev-centr/agent-rules-manager`.

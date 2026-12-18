@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+PackageIdentifier: DevCentr.AgentRulesManager
+PackageVersion: 0.2.0
+InstallerLocale: en-US
+Platform:
+  - Windows.Desktop
+MinimumOSVersion: 10.0.17763.0
+UpgradeBehavior: install
+Commands:
+  - agent-rules
+Installers:
+  - Architecture: x64
+    Scope: user
+    InstallerType: nullsoft
+    InstallerUrl: https://github.com/dev-centr/agent-rules-manager/releases/download/v0.2.0/AgentRulesManager-windows-x64-setup.exe
+    InstallerSha256: REPLACE_WITH_RELEASE_SHA256
+    InstallerSwitches:
+      Silent: /S
+      SilentWithProgress: /S
+ManifestType: installer
+ManifestVersion: 1.6.0

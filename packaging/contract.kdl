@@ -1,0 +1,11 @@
+// Ibex install contract for Agent Rules Manager.
+// Runtime state and logs live under %LOCALAPPDATA%\DevCentr\RulesManager, outside the install folder.
+contract {
+    id "org.devcentr.AgentRulesManager"
+    version "0.2.0"
+    compat 1
+    on-patch "inplace"
+    on-minor "folder"
+    on-major "folder"
+    carry
+}

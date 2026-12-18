@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+PackageIdentifier: DevCentr.AgentRulesManager
+PackageVersion: 0.2.0
+PackageLocale: en-US
+Publisher: DevCentr
+PublisherUrl: https://devcentr.org/
+PublisherSupportUrl: https://github.com/dev-centr/agent-rules-manager/issues
+PackageName: Agent Rules Manager
+PackageUrl: https://github.com/dev-centr/agent-rules-manager
+License: MIT
+LicenseUrl: https://github.com/dev-centr/agent-rules-manager/blob/main/LICENSE
+ShortDescription: Headless engine, CLI, and desktop manager for layered agent rules, skills, and AgentWorkspace.
+Description: >-
+  Agent Rules Manager catalogs, guards, composes, and syncs layered agent rules,
+  skills, and AgentWorkspace state across AI coding harnesses. Ships the
+  agent-rules headless engine/CLI and a lightweight Tauri + SolidJS desktop UI.
+Moniker: agent-rules
+Tags:
+  - developer-tools
+  - ai-agents
+  - skills
+  - cli
+  - rules
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

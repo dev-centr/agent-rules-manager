@@ -1,0 +1,27 @@
+// Owned configuration files for dev-centr/agent-rules-manager.
+owner "dev-centr/agent-rules-manager" {
+    file "VERSION" {
+        scope "sole"
+        role "Single source of truth version triple for CLI, engine, desktop, and Ibex installers."
+    }
+    file "dub.sdl" {
+        scope "sole"
+        role "D build definition for agent-rules engine, CLI, MCP, and client library."
+    }
+    file "help.sdl" {
+        scope "sole"
+        role "FreeCLI prohelp specification bundled beside agent-rules."
+    }
+    file "packaging/installer.kdl" {
+        scope "sole"
+        role "Ibex installer definition for Agent Rules Manager and the agent-rules FreeCLI shim."
+    }
+    file "packaging/contract.kdl" {
+        scope "sole"
+        role "Ibex install contract keeping state under %LOCALAPPDATA%\\DevCentr\\RulesManager."
+    }
+    file "desktop/package.json" {
+        scope "sole"
+        role "SolidJS 2 + Vite + Tailwind + theme-engine manifest for the desktop frontend."
+    }
+}
