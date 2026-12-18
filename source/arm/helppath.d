@@ -41,12 +41,14 @@ bool isHelpTrigger(string arg)
 
 string[] resolveHelpPath(Command cmd, string[] path)
 {
-	if (path.length == 0 || cmd.findSection(path) !is null)
+	if (path.length == 0)
 		return path;
 	auto head = path[0].toLower;
 	foreach (pair; commandSections)
 		if (pair[0] == head && cmd.findSection(["commands", pair[1]]) !is null)
 			return ["commands", pair[1]] ~ path[1 .. $];
+	if (cmd.findSection(path) !is null)
+		return path;
 	return path;
 }
 

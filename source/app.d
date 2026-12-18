@@ -14,7 +14,7 @@ private immutable string embeddedHelpKdl = import("help.kdl");
 
 int main(string[] args)
 {
-	auto helpCfg = InterceptConfig.fromContent(embeddedHelpKdl, "help.kdl");
+	auto helpCfg = InterceptConfig.fromContent(embeddedHelpKdl, "help.kdl").withVersion(armVersion);
 
 	// Preserve legacy rulesd --serve / --compose / --write-config / --debug-dump / --version flags
 	bool isLegacyFlag = args.length >= 2 && (
@@ -25,9 +25,6 @@ int main(string[] args)
 
 	if (!isLegacyFlag)
 	{
-		if (args.length < 2)
-			return interceptHelp([args[0], "help"], helpCfg).exitCode;
-
 		string[] own = args.dup;
 		if (own.length >= 3 && isHelpTrigger(own[1]))
 		{
