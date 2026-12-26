@@ -140,7 +140,7 @@ string expandUserPath(string raw, string codeRoot = "", string rulesRepo = "")
 
 	if (codeRoot.length)
 	{
-		s = s.replace("$CODE_ROOT", codeRoot).replace("%CODE_ROOT%", codeRoot).replace("%code%", codeRoot);
+		s = s.replace("$CODE_ROOT", codeRoot).replace("%CODE_ROOT%", codeRoot);
 	}
 	if (rulesRepo.length)
 	{

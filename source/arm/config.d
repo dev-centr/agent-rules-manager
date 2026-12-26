@@ -51,7 +51,7 @@ string detectHostname()
 
 string defaultCodeRoot()
 {
-	foreach (k; ["CODE_ROOT", "code"])
+	foreach (k; ["CODE_ROOT"])
 	{
 		auto e = environment.get(k, "");
 		if (e.length)

@@ -2,6 +2,12 @@
 :changelog-scope: component
 :toclevels: 3
 
+== 2026-12-25
+
+=== Hive root env is CODE_ROOT only
+
+* Default hive resolution and path expansion use `CODE_ROOT` only.
+
 == 2026-12-16
 
 === Agent Rules Manager rewrite (v0.2.0)
