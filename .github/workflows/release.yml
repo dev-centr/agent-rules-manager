@@ -42,6 +42,11 @@ jobs:
       - uses: dlang-community/setup-dlang@v2
         with:
           compiler: ldc-latest
+      - name: Setup ARM64 MSVC dev environment
+        if: matrix.label == 'windows-arm64'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: arm64
       - name: Build engine archive
         shell: pwsh
         run: |
@@ -87,8 +92,9 @@ jobs:
       - name: Install Ibex
         shell: pwsh
         run: |
-          gh release download -R dev-centr/ibex-install-builder -p "*windows-x64*" -D tools/ibex
-          Expand-Archive tools/ibex/*.zip -DestinationPath tools/ibex -Force
+          New-Item -ItemType Directory -Force -Path tools/ibex | Out-Null
+          gh release download -R dev-centr/ibex-install-builder -p "ibex-windows-amd64.exe" -D tools/ibex
+          Move-Item -Force tools/ibex/ibex-windows-amd64.exe tools/ibex/ibex.exe
           $env:Path = (Resolve-Path tools/ibex).Path + ";" + $env:Path
           "$((Resolve-Path tools/ibex).Path)" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
         env:

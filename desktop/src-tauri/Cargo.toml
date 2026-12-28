@@ -1,6 +1,6 @@
 [package]
 name = "agent-rules-manager-desktop"
-version = "0.2.0"
+version = "0.2.1"
 description = "Agent Rules Manager desktop: a thin client of the Agent Rules Manager engine"
 authors = ["DevCentr"]
 license = "MIT"
