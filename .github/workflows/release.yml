@@ -89,14 +89,26 @@ jobs:
       - name: Install Tauri CLI
         shell: pwsh
         run: cargo install tauri-cli --version "^2" --locked
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            choco install nsis -y --no-progress
+          }
+          if (Test-Path "C:\Program Files (x86)\NSIS") {
+            "C:\Program Files (x86)\NSIS" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          }
       - name: Install Ibex
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path tools/ibex | Out-Null
-          gh release download -R dev-centr/ibex-install-builder -p "ibex-windows-amd64.exe" -D tools/ibex
+          gh release download -R dev-centr/ibex-install-builder -p "ibex-windows-amd64.exe" -p "osh-shim-windows-amd64.exe" -D tools/ibex
           Move-Item -Force tools/ibex/ibex-windows-amd64.exe tools/ibex/ibex.exe
-          $env:Path = (Resolve-Path tools/ibex).Path + ";" + $env:Path
-          "$((Resolve-Path tools/ibex).Path)" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          Move-Item -Force tools/ibex/osh-shim-windows-amd64.exe tools/ibex/osh-shim.exe
+          $ibexDir = (Resolve-Path tools/ibex).Path
+          $env:Path = $ibexDir + ";" + $env:Path
+          $ibexDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          "OSH_SHIM_STUB=$(Join-Path $ibexDir 'osh-shim.exe')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Stamp and build NSIS installer
@@ -147,12 +159,27 @@ jobs:
     env:
       WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
     steps:
-      - name: Warn if WINGET_TOKEN missing
-        if: ${{ env.WINGET_TOKEN == '' }}
+      - name: Check WINGET_TOKEN and winget-pkgs registration
+        id: gate
         shell: pwsh
-        run: Write-Host "::warning::WINGET_TOKEN is not set; skipping automatic winget-pkgs PR."
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ([string]::IsNullOrEmpty($env:WINGET_TOKEN)) {
+            Write-Host "::warning::WINGET_TOKEN is not set; skipping automatic winget-pkgs PR."
+            "ok=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            exit 0
+          }
+          gh api "repos/microsoft/winget-pkgs/contents/manifests/d/DevCentr/AgentRulesManager" --silent 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::warning::DevCentr.AgentRulesManager is not in microsoft/winget-pkgs yet (initial submission pending); skipping automatic winget-pkgs PR."
+            "ok=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            exit 0
+          }
+          "ok=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
       - name: Submit to microsoft/winget-pkgs
-        if: ${{ env.WINGET_TOKEN != '' }}
+        if: steps.gate.outputs.ok == 'true'
         uses: vedantmgoyal9/winget-releaser@v2
         with:
           identifier: DevCentr.AgentRulesManager

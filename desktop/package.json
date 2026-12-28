@@ -2,7 +2,7 @@
   "name": "agent-rules-manager-desktop",
   "private": true,
   "packageManager": "pnpm@11.22.0",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "type": "module",
   "description": "Agent Rules Manager desktop: a thin Tauri v2 + SolidJS 2 client of the Agent Rules Manager engine.",
   "scripts": {
