@@ -5,6 +5,7 @@ command "agent-rules" {
     homepage "https://github.com/dev-centr/agent-rules-manager"
     docs "https://docs.devcentr.org/tools/agent-rules-manager/"
     issues "https://github.com/dev-centr/agent-rules-manager/issues"
+    background "#14130D"
     topic "examples" {
         summary "The commands to try first"
         inline #true
