@@ -54,7 +54,8 @@ struct Args
 private immutable string[] boolFlags = [
 	"json", "fetch", "push", "dry-run", "yes", "force", "all", "allow-override",
 	"listen", "serve", "compose", "write-config", "debug-dump", "version", "V",
-	"no-color", "direct", "copy", "local-exclude", "include-skills"
+	"no-color", "direct", "copy", "local-exclude", "include-skills",
+	"sync-stubs", "bootstrap-only"
 ];
 
 Args parseArgs(string[] args)
@@ -137,7 +138,7 @@ int run(string[] args)
 		return 0;
 
 	case "bootstrap":
-		auto r = generateBootstrapDoc(cfg, a.opt("out"));
+		auto r = generateBootstrapDoc(cfg, a.opt("out"), !a.flag("bootstrap-only"), a.flag("sync-stubs"));
 		if (asJson)
 			writeln(bootstrapResultToJson(r).toPrettyString());
 		else
@@ -146,6 +147,8 @@ int run(string[] args)
 			writeln("  canonical: ", r.canonicalRepo);
 			writeln("  personal:  ", r.personalRepo.length ? r.personalRepo : "(none)");
 			writeln("  org repos: ", r.orgRepos.length);
+			foreach (item; r.initializedFiles)
+				writeln("  [", item.action, "] ", item.role, ": ", item.path);
 		}
 		return 0;
 

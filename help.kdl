@@ -30,11 +30,11 @@ command "agent-rules" {
             content "agent-rules version [-json]"
         }
         topic "bootstrap" {
-            summary "Write $CODE_ROOT/AGENT-BOOTSTRAP.md with 9-layer discovery & 3 sandboxed workflows (daemon-free)"
+            summary "Deterministically initialize machine-local files & AGENT-BOOTSTRAP.md (daemon-free, zero tokens)"
             content """
-                agent-rules bootstrap [--out PATH] [--code-root PATH] [-json]
+                agent-rules bootstrap [--out PATH] [--code-root PATH] [--sync-stubs] [--bootstrap-only] [-json]
 
-                Scans $CODE_ROOT for canonical (dev-centr/agent-rules), personal, and org-level agent-rules repositories plus machine.md / harness.md and writes $CODE_ROOT/AGENT-BOOTSTRAP.md. Runs without starting the background engine.
+                Scans $CODE_ROOT for canonical (dev-centr/agent-rules), personal, and org-level agent-rules repositories, creates missing machine-local files deterministically without overwriting existing files ($CODE_ROOT/harness.md with ## Shared + explicit ## Harness: <slug> + SIGNED_OFF_BY = pending, $CODE_ROOT/machine.md, $CODE_ROOT/always-push-repos.json5, and AgentWorkspace/{temp/scratch,utilities,sessions}), and writes $CODE_ROOT/AGENT-BOOTSTRAP.md. Pass --sync-stubs to append newly detected harness stubs to an existing harness.md, or --bootstrap-only to only write AGENT-BOOTSTRAP.md. Runs without starting the background engine.
                 """
         }
         topic "install-prompt" {

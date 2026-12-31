@@ -24,6 +24,8 @@ struct RuleFileRef
 struct HarnessEntry
 {
 	string name;
+	string[] harnessNames;
+	string signedOffBy;
 	bool configuredInHarnessMd;
 	bool isPrimaryBlock;
 	string alwaysOnRulesRaw;
@@ -112,6 +114,7 @@ private KnownHarnessProbe[] knownDiskHarnesses()
 		KnownHarnessProbe("claude-code", buildPath(home, ".claude"), buildPath(home, ".claude", "CLAUDE.md"), buildPath(home, ".claude", "rules"), buildPath(home, ".claude", "skills")),
 		KnownHarnessProbe("codex", buildPath(home, ".codex"), buildPath(home, ".codex", "AGENTS.md"), "", buildPath(home, ".codex", "skills")),
 		KnownHarnessProbe("opencode", buildPath(home, ".config", "opencode"), buildPath(home, ".config", "opencode", "AGENTS.md"), "", buildPath(home, ".config", "opencode", "skills")),
+		KnownHarnessProbe("grok-bot", buildPath(home, ".grok"), "", "", buildPath(home, ".grok", "skills")),
 	];
 }
 
@@ -198,13 +201,15 @@ private bool looksLikePath(string raw)
 	return s.canFind("\\") || s.canFind("/") || s.startsWith("~") || s.startsWith("%") || s.startsWith("$");
 }
 
-/// Parse `$CODE_ROOT/harness.md` fenced code blocks (top-level primary + `## Harness: <name>` sections).
+/// Parse `$CODE_ROOT/harness.md` fenced code blocks (explicit `## Harness: <name>` sections + legacy top-level block).
+/// Blocks under `## Shared` are workstation-wide settings and are skipped as harness entries.
 HarnessEntry[] parseHarnessMd(string text)
 {
 	HarnessEntry[] entries;
 	HarnessEntry cur;
 	bool hasCur = false;
 	string pendingSectionName = "";
+	bool inSharedSection = false;
 	bool inFence = false;
 	bool isFirstBlock = true;
 
@@ -212,8 +217,12 @@ HarnessEntry[] parseHarnessMd(string text)
 	{
 		if (!hasCur)
 			return;
+		if (!cur.name.length && cur.harnessNames.length)
+			cur.name = cur.harnessNames[0];
 		if (!cur.name.length)
 			cur.name = pendingSectionName.length ? pendingSectionName : "default";
+		if (!cur.harnessNames.length && cur.name.length)
+			cur.harnessNames = [cur.name];
 		cur.configuredInHarnessMd = true;
 		entries ~= cur;
 		cur = HarnessEntry.init;
@@ -223,14 +232,34 @@ HarnessEntry[] parseHarnessMd(string text)
 	foreach (rawLine; text.splitLines())
 	{
 		auto line = rawLine.strip;
-		if (line.startsWith("## Harness:"))
+		if (!inFence && line.toLower.startsWith("## shared"))
 		{
 			finishCur();
+			inSharedSection = true;
+			pendingSectionName = "";
+			continue;
+		}
+		if (!inFence && line.startsWith("## Harness:"))
+		{
+			finishCur();
+			inSharedSection = false;
 			pendingSectionName = line[11 .. $].strip;
+			continue;
+		}
+		if (!inFence && line.startsWith("## "))
+		{
+			finishCur();
+			inSharedSection = false;
+			pendingSectionName = "";
 			continue;
 		}
 		if (line.startsWith("```"))
 		{
+			if (inSharedSection)
+			{
+				inFence = !inFence;
+				continue;
+			}
 			if (!inFence)
 			{
 				inFence = true;
@@ -249,7 +278,7 @@ HarnessEntry[] parseHarnessMd(string text)
 			}
 			continue;
 		}
-		if (!inFence || !line.length || line.startsWith("#"))
+		if (inSharedSection || !inFence || !line.length || line.startsWith("#"))
 			continue;
 
 		auto eq = line.indexOf('=');
@@ -263,6 +292,20 @@ HarnessEntry[] parseHarnessMd(string text)
 		{
 		case "HARNESS_NAME":
 			cur.name = v;
+			break;
+		case "HARNESS_NAMES":
+			cur.harnessNames = null;
+			foreach (part; v.split(","))
+			{
+				auto s = part.strip;
+				if (s.length)
+					cur.harnessNames ~= s;
+			}
+			if (!cur.name.length && cur.harnessNames.length)
+				cur.name = cur.harnessNames[0];
+			break;
+		case "SIGNED_OFF_BY":
+			cur.signedOffBy = v;
 			break;
 		case "ALWAYS_ON_RULES":
 			cur.alwaysOnRulesRaw = v;
@@ -315,6 +358,7 @@ bool stampHarnessMd(string harnessMdPath, string targetHarness, string sha, stri
 	auto lines = raw.splitLines();
 
 	bool inFence = false;
+	bool inSharedSection = false;
 	string sectionName = "";
 	int blockStart = -1;
 	int matchStart = -1;
@@ -323,13 +367,31 @@ bool stampHarnessMd(string harnessMdPath, string targetHarness, string sha, stri
 	for (int i = 0; i < cast(int) lines.length; i++)
 	{
 		auto t = lines[i].strip;
-		if (t.startsWith("## Harness:"))
+		if (!inFence && t.toLower.startsWith("## shared"))
 		{
+			inSharedSection = true;
+			sectionName = "";
+			continue;
+		}
+		if (!inFence && t.startsWith("## Harness:"))
+		{
+			inSharedSection = false;
 			sectionName = t[11 .. $].strip;
+			continue;
+		}
+		if (!inFence && t.startsWith("## "))
+		{
+			inSharedSection = false;
+			sectionName = "";
 			continue;
 		}
 		if (t.startsWith("```"))
 		{
+			if (inSharedSection)
+			{
+				inFence = !inFence;
+				continue;
+			}
 			if (!inFence)
 			{
 				inFence = true;
@@ -337,16 +399,40 @@ bool stampHarnessMd(string harnessMdPath, string targetHarness, string sha, stri
 			}
 			else
 			{
-				// Inspect this block for HARNESS_NAME or sectionName match
-				string foundName = sectionName;
+				// Inspect this block for sectionName, HARNESS_NAME, or HARNESS_NAMES match
+				string[] foundNames;
+				if (sectionName.length)
+					foundNames ~= sectionName;
 				foreach (j; blockStart + 1 .. i)
 				{
 					auto ln = lines[j].strip;
 					auto eq = ln.indexOf('=');
-					if (eq > 0 && ln[0 .. eq].strip == "HARNESS_NAME")
-						foundName = ln[eq + 1 .. $].strip;
+					if (eq <= 0)
+						continue;
+					auto key = ln[0 .. eq].strip;
+					auto val = ln[eq + 1 .. $].strip;
+					if (key == "HARNESS_NAME" && val.length)
+						foundNames ~= val;
+					else if (key == "HARNESS_NAMES" && val.length)
+					{
+						foreach (part; val.split(","))
+						{
+							auto s = part.strip;
+							if (s.length)
+								foundNames ~= s;
+						}
+					}
 				}
-				if (foundName.toLower == targetHarness.toLower)
+				bool matched = false;
+				foreach (fn; foundNames)
+				{
+					if (fn.toLower == targetHarness.toLower)
+					{
+						matched = true;
+						break;
+					}
+				}
+				if (matched)
 				{
 					matchStart = blockStart;
 					matchEnd = i;
@@ -416,11 +502,112 @@ bool stampHarnessMd(string harnessMdPath, string targetHarness, string sha, stri
 	return true;
 }
 
+/// Deterministically render a canonical `$CODE_ROOT/harness.md` (`## Shared` + explicit `## Harness: <slug>` blocks).
+string renderInitialHarnessMd(string codeRoot, string agentWorkspaceRoot = "")
+{
+	import std.array : appender;
+
+	auto wsRoot = agentWorkspaceRoot.length ? agentWorkspaceRoot : "%LOCALAPPDATA%\\AgentWorkspace";
+	auto buf = appender!string();
+	buf.put("# harness.md (machine-local; do not commit)\n\n");
+	buf.put("## Shared (all harnesses on this machine)\n\n");
+	buf.put("```text\n");
+	buf.put("AGENT_WORKSPACE_ROOT = " ~ wsRoot ~ "\n");
+	buf.put("AGENT_WORKSPACE_LINK = %USERPROFILE%\\AgentWorkspace\n");
+	buf.put("AGENT_TEMP_ROOT = %AGENT_WORKSPACE_ROOT%\\temp\n");
+	buf.put("AGENT_UTILITIES_ROOT = %AGENT_WORKSPACE_ROOT%\\utilities\n\n");
+	buf.put("HIVE_WATCH_STATUS = $CODE_ROOT/hive-watch.status.json\n");
+	buf.put("HIVE_WATCH_REPO = $CODE_ROOT/github.com/dev-centr/hive-watch\n");
+	buf.put("```\n");
+
+	size_t emitted = 0;
+	foreach (cand; knownDiskHarnesses())
+	{
+		if (!cand.probePath.length || !exists(cand.probePath))
+			continue;
+		buf.put(renderHarnessStubBlock(cand));
+		emitted++;
+	}
+	if (emitted == 0)
+	{
+		buf.put("\n## Harness: default\n\n```text\n");
+		buf.put("HARNESS_NAME = default\n");
+		buf.put("SIGNED_OFF_BY = pending\n\n");
+		buf.put("ALWAYS_ON_RULES =\n");
+		buf.put("SKILLS_DISCOVERY_ROOT =\n");
+		buf.put("LOCAL_RULES_DIR =\n");
+		buf.put("SKILLS_INSTALL = junction\n\n");
+		buf.put("AGENT_RULES_SYNCED_SHA =\n");
+		buf.put("AGENT_RULES_SYNCED_LABEL =\n");
+		buf.put("AGENT_RULES_SYNCED_AT =\n");
+		buf.put("```\n");
+	}
+	return buf.data;
+}
+
+private string renderHarnessStubBlock(KnownHarnessProbe cand)
+{
+	import std.array : appender;
+
+	auto buf = appender!string();
+	buf.put("\n## Harness: " ~ cand.name ~ "\n\n```text\n");
+	buf.put("HARNESS_NAME = " ~ cand.name ~ "\n");
+	buf.put("SIGNED_OFF_BY = pending\n\n");
+	buf.put("# Detected on disk: " ~ cand.probePath ~ "\n");
+	buf.put("ALWAYS_ON_RULES = " ~ cand.alwaysOn ~ "\n");
+	buf.put("SKILLS_DISCOVERY_ROOT = " ~ cand.skillsRoot ~ "\n");
+	buf.put("LOCAL_RULES_DIR = " ~ cand.localRules ~ "\n");
+	buf.put("SKILLS_INSTALL = junction\n\n");
+	buf.put("AGENT_RULES_SYNCED_SHA =\n");
+	buf.put("AGENT_RULES_SYNCED_LABEL =\n");
+	buf.put("AGENT_RULES_SYNCED_AT =\n");
+	buf.put("```\n");
+	return buf.data;
+}
+
+/// Append `## Harness: <slug>` stubs (`SIGNED_OFF_BY = pending`) for harnesses detected on disk but missing from `harness.md`.
+/// Never modifies or overwrites any existing section.
+bool appendMissingHarnessStubs(string harnessMdPath, out string[] addedHarnesses)
+{
+	if (!exists(harnessMdPath) || !isFile(harnessMdPath))
+		return false;
+	auto raw = readText(harnessMdPath);
+	auto existing = parseHarnessMd(raw);
+	bool[string] seen;
+	foreach (h; existing)
+	{
+		seen[h.name.toLower] = true;
+		foreach (n; h.harnessNames)
+			seen[n.toLower] = true;
+	}
+
+	import std.array : appender;
+	auto additions = appender!string();
+	foreach (cand; knownDiskHarnesses())
+	{
+		if (!cand.probePath.length || !exists(cand.probePath))
+			continue;
+		if (cand.name.toLower in seen)
+			continue;
+		additions.put(renderHarnessStubBlock(cand));
+		addedHarnesses ~= cand.name;
+		seen[cand.name.toLower] = true;
+	}
+	if (!addedHarnesses.length)
+		return false;
+	auto sep = raw.endsWith("\n") ? "" : "\n";
+	write(harnessMdPath, raw ~ sep ~ additions.data);
+	return true;
+}
+
 JSONValue harnessToJson(const HarnessEntry h)
 {
 	JSONValue[] excl;
 	foreach (s; h.skillsExcluded)
 		excl ~= JSONValue(s);
+	JSONValue[] names;
+	foreach (n; h.harnessNames)
+		names ~= JSONValue(n);
 	JSONValue[] rfiles;
 	foreach (rf; h.ruleFiles)
 	{
@@ -433,6 +620,8 @@ JSONValue harnessToJson(const HarnessEntry h)
 	}
 	return JSONValue([
 		"name": JSONValue(h.name),
+		"harnessNames": JSONValue(names),
+		"signedOffBy": JSONValue(h.signedOffBy),
 		"configuredInHarnessMd": JSONValue(h.configuredInHarnessMd),
 		"isPrimaryBlock": JSONValue(h.isPrimaryBlock),
 		"alwaysOnRulesRaw": JSONValue(h.alwaysOnRulesRaw),
@@ -468,10 +657,13 @@ unittest
 {
 	import std.file : rmdirRecurse, tempDir;
 
-	string sample = "# harness.md\n\n```text\nHARNESS_NAME = cursor\nSKILLS_DISCOVERY_ROOT = C:\\Users\\test\\.cursor\\skills\nAGENT_RULES_SYNCED_SHA = 111\nAGENT_RULES_SYNCED_LABEL = skills-set/2026.12.09\nAGENT_RULES_SYNCED_AT = 2026-12-12\n```\n\n## Harness: antigravity\n\n```text\nHARNESS_NAME = antigravity\nSKILLS_DISCOVERY_ROOT = C:\\Users\\test\\.gemini\\config\\skills\nSKILLS_EXCLUDED = new-user-text, talk-normal\nAGENT_RULES_SYNCED_SHA = 222\nAGENT_RULES_SYNCED_LABEL = skills-set/2026.12.16\nAGENT_RULES_SYNCED_AT = 2026-12-16\n```\n";
+	string sample = "# harness.md\n\n## Shared (all harnesses on this machine)\n\n```text\nAGENT_WORKSPACE_ROOT = C:\\Users\\test\\AgentWorkspace\n```\n\n## Harness: cursor\n\n```text\nHARNESS_NAMES = cursor, cursor-cli\nSIGNED_OFF_BY = cursor (2026-12-31)\nSKILLS_DISCOVERY_ROOT = C:\\Users\\test\\.cursor\\skills\nAGENT_RULES_SYNCED_SHA = 111\nAGENT_RULES_SYNCED_LABEL = skills-set/2026.12.09\nAGENT_RULES_SYNCED_AT = 2026-12-12\n```\n\n## Harness: antigravity\n\n```text\nHARNESS_NAME = antigravity\nSIGNED_OFF_BY = antigravity (2026-12-31)\nSKILLS_DISCOVERY_ROOT = C:\\Users\\test\\.gemini\\config\\skills\nSKILLS_EXCLUDED = new-user-text, talk-normal\nAGENT_RULES_SYNCED_SHA = 222\nAGENT_RULES_SYNCED_LABEL = skills-set/2026.12.16\nAGENT_RULES_SYNCED_AT = 2026-12-16\n```\n";
 	auto hs = parseHarnessMd(sample);
+	// ## Shared must NOT produce a bogus harness entry
 	assert(hs.length == 2);
 	assert(hs[0].name == "cursor" && hs[0].syncedSha == "111");
+	assert(hs[0].harnessNames.length == 2 && hs[0].harnessNames[1] == "cursor-cli");
+	assert(hs[0].signedOffBy == "cursor (2026-12-31)");
 	assert(hs[1].name == "antigravity" && hs[1].skillsExcluded.length == 2);
 
 	auto tmp = buildPath(tempDir(), "arm-harness-stamp-test");
@@ -483,8 +675,17 @@ unittest
 			rmdirRecurse(tmp);
 	auto f = buildPath(tmp, "harness.md");
 	write(f, sample);
-	assert(stampHarnessMd(f, "cursor", "999", "skills-set/2026.12.17", "2026-12-17"));
+	// Stamp by secondary slug in HARNESS_NAMES
+	assert(stampHarnessMd(f, "cursor-cli", "999", "skills-set/2026.12.17", "2026-12-17"));
 	auto after = parseHarnessMd(readText(f));
 	assert(after[0].syncedSha == "999");
 	assert(after[1].syncedSha == "222");
+
+	// Deterministic initial harness.md renders cleanly and parses back without Shared leaking
+	auto rendered = renderInitialHarnessMd(tmp, buildPath(tmp, "AgentWorkspace"));
+	assert(rendered.canFind("## Shared (all harnesses on this machine)"));
+	auto reparsed = parseHarnessMd(rendered);
+	assert(reparsed.length >= 1);
+	foreach (e; reparsed)
+		assert(e.name != "default" || reparsed.length == 1);
 }
