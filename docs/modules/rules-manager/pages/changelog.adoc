@@ -2,6 +2,12 @@
 :changelog-scope: component
 :toclevels: 3
 
+== 2026-12-31
+
+=== Update cascade and storefront opt-out (v0.2.3)
+
+* Upgraded `@devcentr/app-essentials`, `@devcentr/configui-web`, and Rust `app-essentials` to `v0.3.0`: adds conditional Atom/ETag 304 release and package-manager watch, `winget -> torrent -> git -> last-known-good-repo` update cascade, and storefront-managed opt-out.
+
 == 2026-12-25
 
 === Hive root env is CODE_ROOT only
