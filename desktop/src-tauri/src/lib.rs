@@ -181,6 +181,7 @@ pub fn run() {
                     on_request_quit: None,
                     quiet_installer_args: vec![],
                     relaunch_after_install: true,
+                    ..Default::default()
                 },
             );
             Ok(())
