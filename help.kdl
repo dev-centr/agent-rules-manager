@@ -169,6 +169,16 @@ command "agent-rules" {
                 Generates the composed markdown output for harnesses that consume a single rules file.
                 """
         }
+        topic "machine" {
+            summary "Idempotently sanitize and upsert entries in $CODE_ROOT/machine.md (UTF-8, no BOM)"
+            depends-on "bootstrap"
+            content """
+                agent-rules machine sanitize [--dry-run] [--code-root PATH] [-json]
+                agent-rules machine record-access --repo OWNER/REPO --perm PERM --fork BOOL --default BRANCH --protected VALUE --route ROUTE [--identity LOGIN] [--checked ISO] [--code-root PATH] [-json]
+
+                `sanitize` collapses duplicate managed blocks (including non-canonical scoped `github-access:*` blocks), splits jammed markdown table rows, deduplicates repo entries keeping the newest `Checked` date, and repairs PowerShell 5.1 UTF-8 mojibake. `record-access` upserts one `owner/repo` row into the single canonical `<!-- github-access:begin/end -->` block and increments the counter safely.
+                """
+        }
         topic "engine" {
             summary "Manage the headless Agent Rules Manager engine"
             depends-on "status"

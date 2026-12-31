@@ -16,6 +16,7 @@ import arm.config : defaultConfig, detectHostname, loadOrDefaultConfig, resolveP
 import arm.engine.daemon : runEngine;
 import arm.harnesses : harnessesToJson, harnessToJson, loadHarnesses;
 import arm.layers : layersToJson, readLayerFile, resolveRuleLayers;
+import arm.machine : GithubAccessRecord, sanitizeMachineMd, sanitizeResultToJson, upsertGithubAccessRow;
 import arm.mcp : runMcp;
 import arm.model : getBool, getLong, getStr;
 import arm.mount : inspectMountStatus, mountResultToJson, mountWorkspace, unmountWorkspace;
@@ -736,6 +737,43 @@ int run(string[] args)
 		else
 			writeln("Composed ", getStr(res, "composedPath"), " (profile=", getStr(res, "profile"), ")");
 		return 0;
+
+	case "machine":
+		import std.path : buildPath;
+		auto sub = a.positional.length ? a.positional[0].toLower : "sanitize";
+		auto machinePath = buildPath(cfg.codeRoot, "machine.md");
+		if (sub == "sanitize")
+		{
+			auto r = sanitizeMachineMd(machinePath, a.flag("dry-run"));
+			if (asJson)
+				writeln(sanitizeResultToJson(r).toPrettyString());
+			else
+				writeln("machine.md sanitize (changed=", r.changed, ", dryRun=", a.flag("dry-run"),
+					", dupBlocks=", r.duplicateBlocksRemoved, ", dupRows=", r.duplicateRowsRemoved,
+					", mojibakeFixed=", r.mojibakeFixed, ", uniqueRepos=", r.uniqueRepoCount, "): ", r.path);
+			return 0;
+		}
+		if (sub == "record-access")
+		{
+			auto repoName = a.opt("repo");
+			if (!repoName.length)
+				throw new UsageException("usage: agent-rules machine record-access --repo OWNER/REPO --perm PERM --fork BOOL --default BRANCH --protected VALUE --route ROUTE [--identity LOGIN] [--checked ISO]");
+			GithubAccessRecord rec;
+			rec.repo = repoName;
+			rec.perm = a.opt("perm", "READ");
+			rec.fork = a.opt("fork", "false");
+			rec.defaultBranch = a.opt("default", "main");
+			rec.protected_ = a.opt("protected", "false");
+			rec.route = a.opt("route", "blocked");
+			rec.checked = a.opt("checked");
+			auto r = upsertGithubAccessRow(machinePath, rec, a.opt("identity"), a.opt("checked"));
+			if (asJson)
+				writeln(sanitizeResultToJson(r).toPrettyString());
+			else
+				writeln("Recorded ", rec.repo, " -> ", rec.route, " in ", r.path, " (uniqueRepos=", r.uniqueRepoCount, ")");
+			return 0;
+		}
+		throw new UsageException("usage: agent-rules machine <sanitize|record-access>");
 
 	default:
 		throw new UsageException("unknown command '" ~ args[1] ~ "'. Run `agent-rules help`.");
