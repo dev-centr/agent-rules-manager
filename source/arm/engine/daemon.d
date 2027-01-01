@@ -168,6 +168,7 @@ int runEngine(string configPath = "", string codeRootOverride = "")
 
 	auto lastSyncAt = Clock.currTime;
 	auto lastFetchAt = Clock.currTime;
+	auto lastCatalogAt = Clock.currTime;
 
 	while (!atomicLoad(stopRequested))
 	{
@@ -177,7 +178,9 @@ int runEngine(string configPath = "", string codeRootOverride = "")
 			auto now = Clock.currTime;
 			if ((now - lastSyncAt).total!"seconds" >= cfg.syncIntervalSec)
 			{
-				state.refreshLocal(true);
+				// Compare git metadata first. Spawn git only for repos whose stamp changed,
+				// or on the slower full inspect inside refreshReposCheap.
+				state.refreshReposCheap(true);
 				lastSyncAt = now;
 			}
 			if (cfg.remoteFetchIntervalSec > 0 && (now - lastFetchAt).total!"seconds" >= cfg.remoteFetchIntervalSec)
@@ -185,6 +188,11 @@ int runEngine(string configPath = "", string codeRootOverride = "")
 				// Fetch remote refs without auto-pulling (supply-chain guard gates pulls)
 				state.fetchRepos("");
 				lastFetchAt = now;
+			}
+			if (cfg.remoteFetchIntervalSec > 0 && (now - lastCatalogAt).total!"seconds" >= cfg.remoteFetchIntervalSec)
+			{
+				state.refreshLocal(false);
+				lastCatalogAt = now;
 			}
 
 			auto h = stampOf(cfg.harnessMdPath);

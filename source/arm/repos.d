@@ -6,7 +6,7 @@ import std.algorithm.sorting : sort;
 import std.array : replace, split;
 import std.conv : to;
 import std.datetime.systime : Clock;
-import std.file : dirEntries, exists, isDir, mkdirRecurse, SpanMode, write;
+import std.file : dirEntries, exists, getSize, isDir, mkdirRecurse, readText, rmdirRecurse, SpanMode, timeLastModified, write;
 import std.json;
 import std.path : baseName, buildNormalizedPath, buildPath, dirName;
 import std.process : environment, thisProcessID;
@@ -115,6 +115,128 @@ DiscoveredRepo[] discoverRulesRepos(const RulesConfig cfg)
 
 	repos.sort!((a, b) => a.path.toLower < b.path.toLower);
 	return repos;
+}
+
+private string fileMeta(string path)
+{
+	if (!path.length || !exists(path))
+		return "-";
+	try
+		return timeLastModified(path).stdTime.to!string ~ ":" ~ getSize(path).to!string;
+	catch (Exception)
+		return "?";
+}
+
+/// Resolve `.git` for a normal checkout or a worktree pointer file.
+string gitDirOf(string repoPath)
+{
+	auto dot = buildPath(repoPath, ".git");
+	if (!exists(dot))
+		return "";
+	try
+	{
+		if (isDir(dot))
+			return dot;
+		auto text = readText(dot).strip;
+		if (text.length < 7 || text[0 .. 7].toLower != "gitdir:")
+			return "";
+		auto target = text[7 .. $].strip;
+		if (!target.length)
+			return "";
+		if ((target.length >= 2 && target[1] == ':') || target.startsWith("/") || target.startsWith("\\"))
+			return buildNormalizedPath(target);
+		return buildNormalizedPath(buildPath(repoPath, target));
+	}
+	catch (Exception)
+		return "";
+}
+
+private string commonGitDir(string gitDir)
+{
+	auto marker = buildPath(gitDir, "commondir");
+	if (!exists(marker))
+		return gitDir;
+	try
+	{
+		auto target = readText(marker).strip;
+		if (!target.length)
+			return gitDir;
+		if ((target.length >= 2 && target[1] == ':') || target.startsWith("/") || target.startsWith("\\"))
+			return buildNormalizedPath(target);
+		return buildNormalizedPath(buildPath(gitDir, target));
+	}
+	catch (Exception)
+		return gitDir;
+}
+
+/// Cheap local fingerprint of git metadata. Empty when `repoPath` is not a checkout.
+/// The background engine compares this instead of spawning git on every tick.
+string repoGitStamp(string repoPath)
+{
+	auto gitDir = gitDirOf(repoPath);
+	if (!gitDir.length)
+		return "";
+	auto common = commonGitDir(gitDir);
+	string head;
+	try
+	{
+		auto headPath = buildPath(gitDir, "HEAD");
+		if (exists(headPath))
+			head = readText(headPath).strip;
+	}
+	catch (Exception)
+		head = "";
+	string branchMeta = "-";
+	if (head.startsWith("ref:"))
+	{
+		auto refName = head[4 .. $].strip;
+		if (refName.length)
+			branchMeta = fileMeta(buildPath(common, refName));
+	}
+	return head
+		~ "|" ~ fileMeta(buildPath(gitDir, "index"))
+		~ "|" ~ fileMeta(buildPath(gitDir, "FETCH_HEAD"))
+		~ "|" ~ fileMeta(buildPath(common, "packed-refs"))
+		~ "|" ~ branchMeta
+		~ "|" ~ fileMeta(buildPath(gitDir, "ORIG_HEAD"))
+		~ "|" ~ (exists(buildPath(gitDir, "index.lock")) ? "locked" : "open");
+}
+
+private void removeTempRepo(string tmp)
+{
+	try
+	{
+		if (exists(tmp))
+			rmdirRecurse(tmp);
+	}
+	catch (Exception)
+	{
+	}
+}
+
+unittest
+{
+	import std.file : mkdirRecurse, tempDir, write;
+	import std.path : buildPath;
+	import arm.model : runGit;
+
+	auto tmp = buildPath(tempDir(), "arm-git-stamp");
+	removeTempRepo(tmp);
+	mkdirRecurse(tmp);
+	scope (exit)
+		removeTempRepo(tmp);
+	assert(runGit(tmp, ["init", "-q"]).status == 0);
+	assert(runGit(tmp, ["config", "user.email", "stamp@example.test"]).status == 0);
+	assert(runGit(tmp, ["config", "user.name", "Stamp Test"]).status == 0);
+	write(buildPath(tmp, "note.txt"), "one\n");
+	assert(runGit(tmp, ["add", "note.txt"]).status == 0);
+	assert(runGit(tmp, ["commit", "-q", "-m", "seed"]).status == 0);
+	auto before = repoGitStamp(tmp);
+	assert(before.length > 0);
+	write(buildPath(tmp, "note.txt"), "two\n");
+	assert(repoGitStamp(tmp) == before, "a working-tree edit must not change the git metadata stamp");
+	assert(runGit(tmp, ["add", "note.txt"]).status == 0);
+	assert(repoGitStamp(tmp) != before, "staging a file must change the git metadata stamp");
 }
 
 RepoStatus inspectRepo(string repoPath, string role, bool autoPush = false, string prevFetchAt = "", string prevPushAt = "")

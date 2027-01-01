@@ -2,7 +2,7 @@
 // scripts/build-installer.ps1 copies this file and contract.kdl into dist/payload/ and runs ibex build there.
 installer {
     name "Agent Rules Manager"
-    version "0.2.3"
+    version "0.2.4"
     id "org.devcentr.AgentRulesManager"
     publisher "DevCentr"
     description "Headless engine, CLI, and desktop manager for layered agent rules, skills, and AgentWorkspace."

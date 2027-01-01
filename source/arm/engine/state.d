@@ -20,8 +20,10 @@ import arm.harnesses : HarnessEntry, harnessesToJson, harnessToJson, loadHarness
 import arm.layers : layersToJson, resolveRuleLayers;
 import arm.model : ErrCode, getBool, getLong, getStr, isoNow, normSlashes, RpcError;
 import arm.prereqs : inspectPrereqs, prereqsToJson;
+import std.datetime.systime : Clock, SysTime;
+
 import arm.repos : DiscoveredRepo, discoverRulesRepos, fetchAndInspectRepo, guardedPullRepo,
-	inspectRepo, pushRepo, reposToJson, reposToLegacyJson, repoStatusToJson, RepoStatus,
+	inspectRepo, pushRepo, repoGitStamp, reposToJson, reposToLegacyJson, repoStatusToJson, RepoStatus,
 	stateFilePath, writeStateFile;
 import arm.skills : auditMatrixToJson, auditSkillMatrix, loadSkillCatalog,
 	skillCatalogToJson, syncHarness, syncResultToJson;
@@ -50,6 +52,10 @@ final class EngineState
 	private string cachedWorkspaceJson_ = "{}";
 	private string cachedPrereqsJson_ = "{}";
 	private string cachedRepoKey_;
+	private string[string] repoStampByPath_;
+	private RepoStatus[string] repoCacheByPath_;
+	private SysTime lastFullInspectAt_;
+	private bool haveFullInspect_;
 
 	private string watchStatus_ = "idle";
 	private string lastError_ = "";
@@ -118,7 +124,7 @@ final class EngineState
 		c.debounceMs = cast(uint) getLong(j, "debounceMs", 500);
 		c.ipcPort = cast(ushort) getLong(j, "ipcPort", 17355);
 		c.autoPush = getBool(j, "autoPush", true);
-		c.syncIntervalSec = cast(uint) getLong(j, "syncIntervalSec", 15);
+		c.syncIntervalSec = cast(uint) getLong(j, "syncIntervalSec", 60);
 		c.remoteFetchIntervalSec = cast(uint) getLong(j, "remoteFetchIntervalSec", 300);
 		if ("syncRepos" in j && j["syncRepos"].type == JSONType.array)
 		{
@@ -252,6 +258,18 @@ final class EngineState
 
 	void refreshLocal(bool allowAutoPush = false)
 	{
+		refreshSnapshot(allowAutoPush, true, true);
+	}
+
+	/// Background tick. Reuses the last inspect when git metadata is unchanged,
+	/// and leaves the skill, harness, and workspace catalog alone.
+	void refreshReposCheap(bool allowAutoPush = false)
+	{
+		refreshSnapshot(allowAutoPush, false, false);
+	}
+
+	private void refreshSnapshot(bool allowAutoPush, bool refreshCatalog, bool forceInspect)
+	{
 		region.attach();
 		bool changedRepos = false;
 		synchronized (refreshMtx)
@@ -262,28 +280,77 @@ final class EngineState
 		readPreviousTimes(prevFetch, prevPush);
 
 		auto discovered = discoverRulesRepos(snapCfg);
+		auto now = Clock.currTime;
+		bool staleFull = !haveFullInspect_ || (now - lastFullInspectAt_).total!"seconds" >= 300;
+		bool inspectAll = forceInspect || refreshCatalog || staleFull;
 		RepoStatus[] nextRepos;
+		string[string] nextStamps;
+		RepoStatus[string] nextCache;
 		foreach (d; discovered)
 		{
 			auto pf = (d.path in prevFetch) ? prevFetch[d.path] : "";
 			auto pp = (d.path in prevPush) ? prevPush[d.path] : "";
-			nextRepos ~= inspectRepo(d.path, d.role, allowAutoPush && snapCfg.autoPush, pf, pp);
+			auto stamp = repoGitStamp(d.path);
+			RepoStatus st;
+			if (!inspectAll && stamp.length && (d.path in repoStampByPath_) && repoStampByPath_[d.path] == stamp
+				&& (d.path in repoCacheByPath_))
+			{
+				st = repoCacheByPath_[d.path];
+				if (pf.length)
+					st.lastFetchAt = pf;
+				if (pp.length)
+					st.lastPushAt = pp;
+			}
+			else
+			{
+				st = inspectRepo(d.path, d.role, allowAutoPush && snapCfg.autoPush, pf, pp);
+				stamp = repoGitStamp(d.path);
+			}
+			nextRepos ~= st;
+			nextStamps[d.path] = stamp;
+			nextCache[d.path] = st;
+		}
+		repoStampByPath_ = nextStamps;
+		repoCacheByPath_ = nextCache;
+		if (inspectAll)
+		{
+			lastFullInspectAt_ = now;
+			haveFullInspect_ = true;
 		}
 		writeStateFile(snapCfg, nextRepos);
 
-		auto nextHarnesses = loadHarnesses(snapCfg.harnessMdPath, snapCfg.codeRoot, snapCfg.rulesRepoPath);
-		auto nextSkills = loadSkillCatalog(snapCfg.codeRoot, snapCfg.rulesRepoPath);
-		auto nextMatrix = auditSkillMatrix(nextSkills, nextHarnesses);
-		auto nextWorkspace = inspectWorkspace(snapCfg.agentWorkspaceRoot);
-		auto nextPrereqs = inspectPrereqs(snapCfg.codeRoot, snapCfg.rulesRepoPath);
+		string harnessesJsonStr;
+		string skillsJsonStr;
+		string matrixJsonStr;
+		string wsJsonStr;
+		string prereqJsonStr;
+		if (refreshCatalog || !cachedHarnessesJson_.length || cachedHarnessesJson_ == "[]")
+		{
+			auto nextHarnesses = loadHarnesses(snapCfg.harnessMdPath, snapCfg.codeRoot, snapCfg.rulesRepoPath);
+			auto nextSkills = loadSkillCatalog(snapCfg.codeRoot, snapCfg.rulesRepoPath);
+			auto nextMatrix = auditSkillMatrix(nextSkills, nextHarnesses);
+			auto nextWorkspace = inspectWorkspace(snapCfg.agentWorkspaceRoot);
+			auto nextPrereqs = inspectPrereqs(snapCfg.codeRoot, snapCfg.rulesRepoPath);
+			harnessesJsonStr = harnessesToJson(nextHarnesses).toString();
+			skillsJsonStr = skillCatalogToJson(nextSkills).toString();
+			matrixJsonStr = auditMatrixToJson(nextMatrix).toString();
+			wsJsonStr = workspaceToJson(nextWorkspace).toString();
+			prereqJsonStr = prereqsToJson(nextPrereqs).toString();
+		}
+		else
+		{
+			synchronized (mtx)
+			{
+				harnessesJsonStr = cachedHarnessesJson_;
+				skillsJsonStr = cachedSkillsJson_;
+				matrixJsonStr = cachedMatrixJson_;
+				wsJsonStr = cachedWorkspaceJson_;
+				prereqJsonStr = cachedPrereqsJson_;
+			}
+		}
 
 		auto reposJsonStr = reposToJson(nextRepos).toString();
 		auto legacyJsonStr = reposToLegacyJson(nextRepos).toString();
-		auto harnessesJsonStr = harnessesToJson(nextHarnesses).toString();
-		auto skillsJsonStr = skillCatalogToJson(nextSkills).toString();
-		auto matrixJsonStr = auditMatrixToJson(nextMatrix).toString();
-		auto wsJsonStr = workspaceToJson(nextWorkspace).toString();
-		auto prereqJsonStr = prereqsToJson(nextPrereqs).toString();
 		auto nowStr = isoNow();
 
 		string nextKey;

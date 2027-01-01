@@ -2,6 +2,13 @@
 :changelog-scope: component
 :toclevels: 3
 
+== 2027-01-01
+
+=== Quiet background repo checks (v0.2.4)
+
+* The engine compares local git metadata on the sync interval and runs `git` only when that stamp changes, or when the five-minute full inspect is due.
+* Skill, harness, and AgentWorkspace catalog walks stay on the slower remote-fetch interval.
+
 == 2026-12-31
 
 === Update cascade and storefront opt-out (v0.2.3)

@@ -188,7 +188,7 @@ command "agent-rules" {
                 agent-rules engine stop [-json]
                 agent-rules serve [-listen | status | stop]
 
-                The engine owns file watching, periodic repo sync & state.kdl persistence, loopback HTTP+SSE/UTCP/Streamable-HTTP-MCP on 127.0.0.1:17355/v1/, and JSON-RPC over named pipe / Unix socket.
+                The engine watches rules files, compares local git metadata on the sync interval, and runs a full git inspect only when that stamp changes or the slower full-inspect window elapses. It persists state.kdl, serves loopback HTTP+SSE/UTCP/Streamable-HTTP-MCP on 127.0.0.1:17355/v1/, and JSON-RPC over named pipe / Unix socket.
                 """
         }
         topic "mcp" {
