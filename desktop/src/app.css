@@ -138,10 +138,20 @@
     scrollbar-color: hsl(var(--border-strong) / 0.6) transparent;
   }
 
+  input,
+  textarea,
+  select,
+  button {
+    color-scheme: inherit;
+  }
+
+  :root.theme-switching,
   :root.theme-switching *,
   :root.theme-switching *::before,
   :root.theme-switching *::after {
     transition: none !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
   }
 }
 

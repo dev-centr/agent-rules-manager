@@ -90,7 +90,7 @@ export default function HarnessesView() {
                   type="button"
                   onClick={() => setSelectedHarness(h.name)}
                   class={cn(
-                    "flex flex-col gap-1 rounded-md border px-3 py-2 text-left transition-colors",
+                    "flex flex-col gap-1 rounded-md border px-3 py-2 text-left",
                     activeHarness()?.name === h.name
                       ? "border-border-strong bg-surface-2"
                       : "border-border-subtle bg-surface-0 hover:bg-surface-2",

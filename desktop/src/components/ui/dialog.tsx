@@ -54,7 +54,7 @@ const DialogContent = <T extends ValidComponent = "div">(props: PolymorphicProps
         {...rest}
       >
         {props.children}
-        <DialogPrimitive.CloseButton class="absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-md text-muted-foreground ring-offset-background transition-colors hover:bg-surface-2 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+        <DialogPrimitive.CloseButton class="absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-md text-muted-foreground ring-offset-background hover:bg-surface-2 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 24 24"

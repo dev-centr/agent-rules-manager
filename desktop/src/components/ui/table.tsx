@@ -25,7 +25,7 @@ const TableBody: Component<ComponentProps<"tbody">> = (props) => {
 
 const TableRow: Component<ComponentProps<"tr">> = (props) => {
   const others = omit(props, "class");
-  return <tr class={cn("border-b transition-colors hover:bg-surface-2/60", props.class)} {...others} />;
+  return <tr class={cn("border-b hover:bg-surface-2/60", props.class)} {...others} />;
 };
 
 const TableHead: Component<ComponentProps<"th">> = (props) => {

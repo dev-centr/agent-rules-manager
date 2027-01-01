@@ -4,6 +4,10 @@
 
 == 2027-01-01
 
+=== Instant light and dark switch
+
+* Switching light and dark updates every surface, control, and field in the same frame.
+
 === Seed prompt names DevCentr
 
 * The universal seed prompt introduces DevCentr's layered agent-rules system.

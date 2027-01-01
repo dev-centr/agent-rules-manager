@@ -231,7 +231,7 @@ export default function App() {
                   type="button"
                   onClick={() => navigate(item.id)}
                   class={cn(
-                    "flex h-9 items-center justify-between rounded-md px-3 text-sm font-medium transition-colors",
+                    "flex h-9 items-center justify-between rounded-md px-3 text-sm font-medium",
                     activeView() === item.id
                       ? "bg-surface-3 text-foreground shadow-tile"
                       : "text-muted-foreground hover:bg-surface-2 hover:text-foreground",

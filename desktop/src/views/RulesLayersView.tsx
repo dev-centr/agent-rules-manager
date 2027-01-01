@@ -31,7 +31,7 @@ function RulePageBranch(props: {
       <button
         type="button"
         onClick={() => props.onSelect(props.page.path)}
-        class={`flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-xs transition-colors ${
+        class={`flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-xs ${
           props.selectedFile === props.page.path
             ? "bg-surface-3 font-medium text-foreground"
             : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
