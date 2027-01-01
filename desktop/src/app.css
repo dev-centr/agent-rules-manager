@@ -42,6 +42,10 @@
     --terminal-foreground: 28 18% 14%;
     --terminal-muted: 30 10% 36%;
 
+    --font-sans: "Inter Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --font-display: "Inter Variable", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono Variable", "Cascadia Mono", Consolas, ui-monospace, monospace;
+
     --background: var(--surface-0);
     --foreground: var(--text-primary);
     --card: var(--surface-1);

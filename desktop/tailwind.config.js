@@ -9,9 +9,9 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Inter Variable"', '"Segoe UI Variable Text"', '"Segoe UI"', "system-ui", "sans-serif"],
-        display: ['"Inter Variable"', '"Segoe UI Variable Display"', '"Segoe UI"', "system-ui", "sans-serif"],
-        mono: ['"JetBrains Mono Variable"', '"Cascadia Mono"', "Consolas", "ui-monospace", "monospace"],
+        sans: ["var(--font-sans)"],
+        display: ["var(--font-display)"],
+        mono: ["var(--font-mono)"],
       },
       colors: {
         border: hsl("border"),

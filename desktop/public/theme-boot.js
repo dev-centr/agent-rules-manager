@@ -13,7 +13,8 @@
     "--status-running", "--status-paused", "--status-stopped", "--status-push", "--status-error",
     "--kind-server", "--kind-folder", "--kind-gui", "--kind-run",
     "--terminal", "--terminal-foreground", "--terminal-muted",
-    "--destructive-foreground"
+    "--destructive-foreground",
+    "--font-sans", "--font-display", "--font-mono"
   ];
   var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   var system = dark ? "dark" : "light";

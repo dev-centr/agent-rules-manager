@@ -14,7 +14,7 @@
   "dependencies": {
     "@devcentr/configui-web": "github:dev-centr/configui-binders#f0a56c4f60139f4b248fe6a0652138b77fd5a6a4&path:/web",
     "@devcentr/app-essentials": "github:dev-centr/app-essentials#5139c380c3de1af495e0ffd4664adc155f89bc7d",
-    "@devcentr/theme-engine": "github:dev-centr/theme-engine#3a61a246777669c928877b767f9a0481bc3d090c",
+    "@devcentr/theme-engine": "github:dev-centr/theme-engine#4cbe91b9f1e76541d1856d3c8d9e5e7a11e542ad",
     "@fontsource-variable/inter": "^5.1.1",
     "@fontsource-variable/jetbrains-mono": "^5.1.1",
     "@kobalte/core": "^2.0.0",

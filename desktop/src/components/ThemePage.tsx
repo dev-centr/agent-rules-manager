@@ -182,7 +182,7 @@ export default function ThemePage(props: { onError: (message: string) => void })
       <header>
         <h1 class="font-display text-2xl font-semibold tracking-tight">Themes</h1>
         <p class="mt-1 max-w-3xl text-sm text-muted-foreground">
-          Pick a light theme and a dark theme. They do not have to be a pair. Edit opens every color in that theme, including the ones derived from its inputs, with a preview that stays in view.
+          Pick a light theme and a dark theme. They do not have to be a pair. Each theme maps the body, display, and mono classes to a font. Edit opens those class fonts and every color in that theme, including the ones derived from its inputs, with a preview that stays in view.
         </p>
       </header>
 

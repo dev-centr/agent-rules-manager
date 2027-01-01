@@ -4,6 +4,12 @@
 
 == 2027-01-01
 
+=== Theme class fonts
+
+* Each theme maps `font-sans`, `font-display`, and `font-mono` to a registered font. Light and dark keep separate maps.
+* Edit on a theme sets each class. The active scheme paints that theme's fonts.
+* The Rules Manager theme uses the original window's system UI and system mono stacks.
+
 === Rules Manager theme
 
 * Themes can use the original Rules Manager slate-and-teal dark palette from `@devcentr/theme-engine`.
