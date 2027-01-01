@@ -5,6 +5,8 @@ import std.stdio : stderr;
 import prohelp.config : InterceptConfig, loadCommand;
 import prohelp.intercept : interceptHelp;
 import tgc.gcobj;
+import dui.cli_launch : CliLaunchSpec;
+import dui.window.cli_launch_window : runCliWithLaunchWindow, runServiceWithLaunchWindow;
 
 import arm.cli : run, UsageException;
 import arm.client : ArmError, armVersion, EngineUnavailable;
@@ -13,6 +15,16 @@ import arm.helppath : isHelpTrigger, rewriteHelpArgs;
 private immutable string embeddedHelpKdl = import("help.kdl");
 
 int main(string[] args)
+{
+	CliLaunchSpec spec;
+	spec.toolName = "Agent Rules";
+	bool serving = args.length >= 2 && (args[1] == "serve" || args[1] == "--serve" || args[1] == "listen");
+	if (serving)
+		return runServiceWithLaunchWindow(spec, () => runAgentRulesCli(args));
+	return runCliWithLaunchWindow(spec, () => runAgentRulesCli(args));
+}
+
+int runAgentRulesCli(string[] args)
 {
 	auto helpCfg = InterceptConfig.fromContent(embeddedHelpKdl, "help.kdl").withVersion(armVersion);
 

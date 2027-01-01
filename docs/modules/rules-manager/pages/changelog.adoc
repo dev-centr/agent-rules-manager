@@ -4,6 +4,11 @@
 
 == 2027-01-01
 
+=== File-manager launch notice (v0.2.5)
+
+* Starting `agent-rules` from a file manager shows a notice window with the command output.
+* `serve` keeps running after the notice is closed.
+
 === Quiet background repo checks (v0.2.4)
 
 * The engine compares local git metadata on the sync interval and runs `git` only when that stamp changes, or when the five-minute full inspect is due.
