@@ -15,8 +15,8 @@ importers:
         specifier: github:dev-centr/configui-binders#f0a56c4f60139f4b248fe6a0652138b77fd5a6a4&path:/web
         version: https://codeload.github.com/dev-centr/configui-binders/tar.gz/f0a56c4f60139f4b248fe6a0652138b77fd5a6a4#path:/web(solid-js@2.0.5)
       '@devcentr/theme-engine':
-        specifier: github:dev-centr/theme-engine#affb23f73d73925fdf63c7309b0c3ed556bae09f
-        version: https://codeload.github.com/dev-centr/theme-engine/tar.gz/affb23f73d73925fdf63c7309b0c3ed556bae09f
+        specifier: github:dev-centr/theme-engine#3a61a246777669c928877b767f9a0481bc3d090c
+        version: https://codeload.github.com/dev-centr/theme-engine/tar.gz/3a61a246777669c928877b767f9a0481bc3d090c
       '@fontsource-variable/inter':
         specifier: ^5.1.1
         version: 5.3.2
@@ -94,8 +94,8 @@ packages:
     peerDependencies:
       solid-js: '>=1.9.0 <3.0.0'
 
-  '@devcentr/theme-engine@https://codeload.github.com/dev-centr/theme-engine/tar.gz/affb23f73d73925fdf63c7309b0c3ed556bae09f':
-    resolution: {gitHosted: true, integrity: sha512-fBBywhaHIDA9JeunWx5o1GIqgBEyNnj0Wd3p8tuqoUjIOOZmBXeB9vl0gt5pNR5eUmyS4nPOziNOuH5+NkZTVg==, tarball: https://codeload.github.com/dev-centr/theme-engine/tar.gz/affb23f73d73925fdf63c7309b0c3ed556bae09f}
+  '@devcentr/theme-engine@https://codeload.github.com/dev-centr/theme-engine/tar.gz/3a61a246777669c928877b767f9a0481bc3d090c':
+    resolution: {gitHosted: true, integrity: sha512-DXhinM1jFyQnBaf9kKfAjEUwIOxD9lcrG1WhAnNLdY7lFra5cxQ3ALlfsxM324VysDTfHJjYeR2VIdCOHsBftA==, tarball: https://codeload.github.com/dev-centr/theme-engine/tar.gz/3a61a246777669c928877b767f9a0481bc3d090c}
     version: 0.2.0
     engines: {node: '>=20'}
 
@@ -1013,7 +1013,7 @@ snapshots:
     dependencies:
       solid-js: 2.0.5
 
-  '@devcentr/theme-engine@https://codeload.github.com/dev-centr/theme-engine/tar.gz/affb23f73d73925fdf63c7309b0c3ed556bae09f': {}
+  '@devcentr/theme-engine@https://codeload.github.com/dev-centr/theme-engine/tar.gz/3a61a246777669c928877b767f9a0481bc3d090c': {}
 
   '@emnapi/core@1.11.3':
     dependencies:

@@ -4,6 +4,10 @@
 
 == 2027-01-01
 
+=== Rules Manager theme
+
+* Themes can use the original Rules Manager slate-and-teal dark palette from `@devcentr/theme-engine`.
+
 === File-manager launch notice (v0.2.5)
 
 * Starting `agent-rules` from a file manager shows a notice window with the command output.
