@@ -4,6 +4,11 @@
 
 == 2027-01-01
 
+=== Seed prompt names DevCentr
+
+* The universal seed prompt introduces DevCentr's layered agent-rules system.
+* Personal overlay paths come from the discovered clone or `GITHUB_USER`, not a hardcoded account.
+
 === Theme class fonts
 
 * Each theme maps `font-sans`, `font-display`, and `font-mono` to a registered font. Light and dark keep separate maps.

@@ -6,6 +6,7 @@ import std.array : appender, join;
 import std.file : exists, mkdirRecurse, write;
 import std.json;
 import std.path : buildNormalizedPath, buildPath, dirName;
+import std.process : environment;
 import std.string : strip, toLower;
 
 import arm.config : detectHostname, RulesConfig;
@@ -182,7 +183,7 @@ BootstrapResult generateBootstrapDoc(const RulesConfig cfg, string outPathOverri
 
 	buf.put("## 1. 9-Layer Precedence Model (Never Skip Personal or Org Layers)\n\n");
 	buf.put("1. **Portable** (`" ~ canonDir ~ "\\user.md` + `general/*.md`): baseline cross-org rules.\n");
-	buf.put("2. **Personal** (`" ~ (res.personalRepo.length ? res.personalRepo : buildPath(cfg.codeRoot, "github.com", "AMDphreak", "agent-rules")) ~ "\\user.md`): personal fork/deltas (never override Org policy).\n");
+	buf.put("2. **Personal** (`" ~ (res.personalRepo.length ? res.personalRepo : personalOverlayPath(cfg)) ~ "\\user.md`): personal fork/deltas (never override Org policy).\n");
 	buf.put("3. **Org** (`$CODE_ROOT/<host>/<owner>/agent-rules/AGENTS.md`): wins over Portable/Personal where they disagree.\n");
 	buf.put("4. **Project** (`<repo>/AGENTS.md` + repo-local overrides): repo-specific constraints.\n");
 	buf.put("5. **House** (`general/creator.md` when org overlay adopts house defaults).\n");
@@ -256,6 +257,22 @@ BootstrapResult generateBootstrapDoc(const RulesConfig cfg, string outPathOverri
 
 import std.conv : to;
 
+/// Personal overlay path for this workstation. Uses the discovered clone when present.
+private string personalOverlayPath(const RulesConfig cfg)
+{
+	foreach (d; discoverRulesRepos(cfg))
+	{
+		if (d.role == "personal")
+			return d.path;
+	}
+	auto user = environment.get("GITHUB_USER", "");
+	if (user.length && cfg.codeRoot.length)
+		return buildPath(cfg.codeRoot, "github.com", user, "agent-rules");
+	if (cfg.codeRoot.length)
+		return buildPath(cfg.codeRoot, "github.com", "<user>", "agent-rules");
+	return "$CODE_ROOT/github.com/<user>/agent-rules";
+}
+
 /// Build the concise, self-contained universal seed prompt for bootstrapping any AI coding agent or harness.
 string buildInstallPrompt(const RulesConfig cfg, string workspacePath = "")
 {
@@ -263,13 +280,14 @@ string buildInstallPrompt(const RulesConfig cfg, string workspacePath = "")
 	auto codeCanon = cfg.codeRoot.length ? buildPath(cfg.codeRoot, "github.com", "dev-centr", "agent-rules") : "";
 	auto canonRepo = (codeCanon.length && exists(codeCanon)) ? codeCanon : cfg.rulesRepoPath;
 	auto canonInstall = buildPath(canonRepo, "INSTALL-AGENT.md");
+	auto personalRepo = personalOverlayPath(cfg);
 	auto wsNote = workspacePath.length ? workspacePath : "<workspace>";
 
 	auto buf = appender!string();
-	buf.put("Bootstrap yourself into Ryan Johnson's layered agent-rules system:\n\n");
+	buf.put("Bootstrap yourself into DevCentr's layered agent-rules system:\n\n");
 	buf.put("1. **Discover all rule layers (Portable + Personal + Org + Repo):**\n");
 	buf.put("   Read `" ~ bootstrapPath ~ "` and `" ~ canonInstall ~ "`.\n");
-	buf.put("   Always apply BOTH canonical `" ~ canonRepo ~ "` AND personal fork (`AMDphreak/agent-rules`) AND the active org wrapper (`$CODE_ROOT/<host>/<owner>/agent-rules/AGENTS.md`) plus repo `AGENTS.md` (Org wins over Portable/Personal; Project does not override Org).\n\n");
+	buf.put("   Always apply canonical `" ~ canonRepo ~ "`, the personal overlay (`" ~ personalRepo ~ "`), the active org wrapper (`$CODE_ROOT/<host>/<owner>/agent-rules/AGENTS.md`), and repo `AGENTS.md` (Org wins over Portable/Personal; Project does not override Org).\n\n");
 	buf.put("2. **Probe your session permissions first and pick Mode 1, 2, or 3:**\n");
 	buf.put("   - **Mode 1 (Unrestricted host access):** Read rule repos directly from `" ~ cfg.codeRoot ~ "` and skills from your `SKILLS_DISCOVERY_ROOT`.\n");
 	buf.put("   - **Mode 2 (Workspace-jailed FS + shell):** Run `agent-rules mount --workspace \"" ~ wsNote ~ "\"` so `.agent-rules/{canonical,personal,org,skills}` & `BOOTSTRAP.md` appear inside the workspace (auto-gitignored). Read `./.agent-rules/...` directly.\n");
@@ -347,6 +365,8 @@ unittest
 	assert(txt.canFind("machine-files-catalog.md"));
 
 	auto prompt = buildInstallPrompt(cfg, root);
+	assert(prompt.canFind("DevCentr's layered agent-rules system"));
+	assert(!prompt.canFind("Ryan Johnson"));
 	assert(prompt.canFind("Mode 1"));
 	assert(prompt.canFind("Mode 2"));
 	assert(prompt.canFind("Mode 3"));
