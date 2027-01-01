@@ -165,11 +165,11 @@ export default function App() {
           <Button
             variant="outline"
             size="xs"
-            class="mr-1 h-7 px-2 text-xs"
+            class="mr-1 h-7 whitespace-nowrap px-2 text-xs"
             onClick={() => setInstallModalOpen(true)}
             title="Copy universal seed prompt or configure sandboxed workspace mount"
           >
-            Install Agent
+            Bootstrap an Agent
           </Button>
           <ThemeToggle />
           <Button

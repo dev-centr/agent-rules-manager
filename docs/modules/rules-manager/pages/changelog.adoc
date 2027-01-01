@@ -4,6 +4,10 @@
 
 == 2027-01-01
 
+=== Bootstrap an Agent button
+
+* The title-bar action that opens the seed prompt and workspace mount tools is labeled Bootstrap an Agent.
+
 === Instant light and dark switch
 
 * Switching light and dark updates every surface, control, and field in the same frame.
