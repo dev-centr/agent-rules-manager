@@ -12,6 +12,7 @@
 
 * Starting `agent-rules` from a file manager shows a notice window with the command output.
 * `serve` keeps running after the notice is closed.
+* The notice stays open after the command exits, with the captured output still readable.
 
 === Quiet background repo checks (v0.2.4)
 
