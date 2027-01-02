@@ -1,3 +1,9 @@
 = Changelog
+== 2027-01-01
+
+=== App Updater launch gate
+
+* Desktop shell uses the App Updater launch gate from @devcentr/app-essentials. Subscribe no longer sends a feed URL.
+
 
 The canonical changelog is published on the Dev-Centr docs hub at https://docs.devcentr.org/tools/rules-manager/changelog/ (source: `docs/modules/rules-manager/pages/changelog.adoc`).
