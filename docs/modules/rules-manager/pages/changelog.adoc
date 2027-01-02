@@ -2,6 +2,12 @@
 :changelog-scope: component
 :toclevels: 3
 
+== 2027-01-02
+
+=== Window and taskbar icon
+
+* The desktop window and taskbar use the Agent Rules Manager mark from the app icon.
+
 == 2027-01-01
 
 === Bundled App Updater feed config

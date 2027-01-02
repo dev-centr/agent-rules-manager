@@ -119,6 +119,10 @@ fn read_text_preview(path: String) -> Result<String, String> {
     }
 }
 
+fn set_window_icon(window: &tauri::WebviewWindow, icon: tauri::image::Image<'_>) -> Result<(), String> {
+    window.set_icon(icon).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn set_zoom(window: tauri::WebviewWindow, scale: f64) -> Result<(), String> {
     if !scale.is_finite() {
@@ -143,6 +147,9 @@ pub fn run() {
             widget::start_wake_listener(app.handle().clone(), wake_handle);
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.set_title("Agent Rules Manager");
+                if let Some(icon) = app.default_window_icon() {
+                    let _ = set_window_icon(&w, icon.clone());
+                }
                 if background {
                     let _ = w.set_skip_taskbar(true);
                     let _ = w.hide();
