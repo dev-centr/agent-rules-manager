@@ -1,0 +1,5 @@
+updates {
+    channel "stable"
+    repo "dev-centr/agent-rules-manager"
+    feed "https://github.com/dev-centr/agent-rules-manager/releases/latest/download/latest.json"
+}

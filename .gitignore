@@ -47,3 +47,4 @@ desktop/src-tauri/engine/
 *.lib
 *.obj
 *.lsif
+!/update-config.kdl
