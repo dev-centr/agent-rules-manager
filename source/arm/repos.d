@@ -206,8 +206,27 @@ private void removeTempRepo(string tmp)
 {
 	try
 	{
-		if (exists(tmp))
-			rmdirRecurse(tmp);
+		if (!exists(tmp))
+			return;
+		version (Windows)
+		{
+			// Git marks object files read-only. Phobos rmdirRecurse cannot
+			// delete those on Windows, so a leftover stamp repo poisons the next run.
+			import std.file : getAttributes, setAttributes;
+			foreach (entry; dirEntries(tmp, SpanMode.depth))
+			{
+				try
+				{
+					auto attrs = getAttributes(entry.name);
+					if (attrs & 1)
+						setAttributes(entry.name, attrs & ~1u);
+				}
+				catch (Exception)
+				{
+				}
+			}
+		}
+		rmdirRecurse(tmp);
 	}
 	catch (Exception)
 	{
@@ -220,7 +239,7 @@ unittest
 	import std.path : buildPath;
 	import arm.model : runGit;
 
-	auto tmp = buildPath(tempDir(), "arm-git-stamp");
+	auto tmp = buildPath(tempDir(), "arm-git-stamp-" ~ thisProcessID.to!string);
 	removeTempRepo(tmp);
 	mkdirRecurse(tmp);
 	scope (exit)

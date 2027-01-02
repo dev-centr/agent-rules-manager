@@ -20,7 +20,11 @@ $tmpRoot = Join-Path $env:LOCALAPPDATA ("AgentWorkspace\temp\scratch\smoke-arm-"
 $stateDir = Join-Path $tmpRoot "state"
 $codeRoot = Join-Path $tmpRoot "code"
 $wsRoot = Join-Path $tmpRoot "AgentWorkspace"
-$port = 17395
+# Bind an ephemeral loopback port so a resident service on a fixed smoke port cannot steal /health.
+$probe = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+$probe.Start()
+$port = $probe.LocalEndpoint.Port
+$probe.Stop()
 $pipeName = "agent-rules-smoke-" + $PID
 
 New-Item -ItemType Directory -Force -Path $stateDir, $codeRoot, (Join-Path $wsRoot "temp\scratch\2020-01-01"), (Join-Path $wsRoot "utilities\demo") | Out-Null
