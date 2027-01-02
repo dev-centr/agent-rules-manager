@@ -15,26 +15,26 @@
     "@devcentr/configui-web": "github:dev-centr/configui-binders#eb4d57189b748e8300d5b1d6196118043346cd2c&path:/web",
     "@devcentr/app-essentials": "github:dev-centr/app-essentials#3df3ad92e0afa667d8a9c94955251897838d75c2",
     "@devcentr/theme-engine": "github:dev-centr/theme-engine#abe12ed9b459b6770684c965b07c20071bf61556",
-    "@fontsource-variable/inter": "^5.1.1",
-    "@fontsource-variable/jetbrains-mono": "^5.1.1",
-    "@kobalte/core": "^2.0.0",
-    "@solidjs/web": "^2.0.5",
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/jetbrains-mono": "^6.0.1",
+    "@kobalte/core": "^2.2.0",
+    "@solidjs/web": "^2.0.6",
     "@tauri-apps/api": "~2.13.0",
     "@tauri-apps/plugin-dialog": "^2.2.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "solid-js": "^2.0.5",
-    "tailwind-merge": "^2.6.0"
+    "solid-js": "^2.0.6",
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",
-    "@types/node": "^22.0.0",
+    "@types/node": "^26.6.12",
     "autoprefixer": "^10.4.21",
     "postcss": "^8.5.3",
-    "tailwindcss": "^3.4.17",
+    "tailwindcss": "^4.3.5",
     "tailwindcss-animate": "^1.0.7",
-    "typescript": "~5.6.3",
-    "vite": "^8.4.1"
+    "typescript": "~7.1.2",
+    "vite": "^8.4.6"
   },
   "engines": {
     "node": ">=22.12.0"
